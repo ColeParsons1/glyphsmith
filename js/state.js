@@ -1,0 +1,261 @@
+/*
+ * Glyphsmith state: the glyph document, selection, view transform and an
+ * undo/redo history of document snapshots.
+ *
+ * DOM-free like geometry.js, so it works in Node (require) and the browser
+ * (window.GlyphState).
+ */
+(function (root) {
+  'use strict';
+
+  var HISTORY_LIMIT = 200;
+
+  function on(x, y) { return { x: x, y: y, type: 'on' }; }
+  function off(x, y) { return { x: x, y: y, type: 'off' }; }
+
+  /**
+   * The bundled glyph: a stylised single-storey "a" in 1000-unit em space.
+   * The outer contour (bowl + stem with a flared foot) runs clockwise and
+   * the counter runs counter-clockwise, so non-zero filling punches the hole.
+   */
+  function defaultGlyph() {
+    return {
+      name: 'a',
+      unicode: 'a',
+      advanceWidth: 560,
+      contours: [
+        {
+          closed: true,
+          points: [
+            on(470, 500),
+            on(470, 90),
+            off(470, 40), off(490, 20),
+            on(530, 20),
+            on(530, -10),
+            on(450, -10),
+            off(420, -10), off(400, 20),
+            on(400, 60),
+            off(360, 10), off(310, -10),
+            on(240, -10),
+            off(120, -10), off(40, 100),
+            on(40, 250),
+            off(40, 400), off(120, 510),
+            on(240, 510),
+            off(310, 510), off(360, 490),
+            on(400, 440),
+            on(400, 500)
+          ]
+        },
+        {
+          closed: true,
+          points: [
+            on(400, 390),
+            off(370, 420), off(320, 430),
+            on(260, 430),
+            off(180, 430), off(130, 350),
+            on(130, 250),
+            off(130, 150), off(180, 70),
+            on(260, 70),
+            off(320, 70), off(370, 80),
+            on(400, 110)
+          ]
+        }
+      ]
+    };
+  }
+
+  function defaultDocument() {
+    return {
+      format: 'glyphsmith',
+      version: 1,
+      unitsPerEm: 1000,
+      ascender: 750,
+      descender: -250,
+      xHeight: 500,
+      capHeight: 700,
+      glyph: defaultGlyph()
+    };
+  }
+
+  function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+  /** Editor state with snapshot-based undo/redo. */
+  function Store(doc) {
+    this.doc = doc ? clone(doc) : defaultDocument();
+    this.undoStack = [];
+    this.redoStack = [];
+    this.selection = [];          // [{c: contourIndex, p: pointIndex}]
+    this.view = { scale: 0.6, ox: 0, oy: 0 };  // screen = (ox + x*s, oy - y*s)
+    this.tool = 'select';
+    this.listeners = [];
+  }
+
+  Store.prototype.subscribe = function (fn) { this.listeners.push(fn); };
+  Store.prototype.emit = function (reason) {
+    for (var i = 0; i < this.listeners.length; i++) this.listeners[i](reason || 'change', this);
+  };
+
+  /** Record the current document before a mutation (call once per action). */
+  Store.prototype.checkpoint = function () {
+    this.undoStack.push(JSON.stringify(this.doc));
+    if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+    this.redoStack = [];
+  };
+
+  /** Drop the most recent checkpoint if the action turned out to be a no-op. */
+  Store.prototype.discardCheckpointIfUnchanged = function () {
+    var top = this.undoStack[this.undoStack.length - 1];
+    if (top !== undefined && top === JSON.stringify(this.doc)) this.undoStack.pop();
+  };
+
+  Store.prototype.canUndo = function () { return this.undoStack.length > 0; };
+  Store.prototype.canRedo = function () { return this.redoStack.length > 0; };
+
+  Store.prototype.undo = function () {
+    if (!this.canUndo()) return false;
+    this.redoStack.push(JSON.stringify(this.doc));
+    this.doc = JSON.parse(this.undoStack.pop());
+    this.selection = this.validSelection();
+    this.emit('undo');
+    return true;
+  };
+
+  Store.prototype.redo = function () {
+    if (!this.canRedo()) return false;
+    this.undoStack.push(JSON.stringify(this.doc));
+    this.doc = JSON.parse(this.redoStack.pop());
+    this.selection = this.validSelection();
+    this.emit('redo');
+    return true;
+  };
+
+  Store.prototype.replaceDocument = function (doc) {
+    this.checkpoint();
+    this.doc = clone(doc);
+    this.selection = [];
+    this.emit('load');
+  };
+
+  Store.prototype.validSelection = function () {
+    var cs = this.doc.glyph.contours;
+    return this.selection.filter(function (s) {
+      return cs[s.c] && cs[s.c].points[s.p];
+    });
+  };
+
+  Store.prototype.point = function (ref) {
+    return this.doc.glyph.contours[ref.c].points[ref.p];
+  };
+
+  Store.prototype.isSelected = function (c, p) {
+    return this.selection.some(function (s) { return s.c === c && s.p === p; });
+  };
+
+  Store.prototype.select = function (refs, additive) {
+    if (!additive) this.selection = [];
+    var self = this;
+    refs.forEach(function (r) {
+      if (!self.isSelected(r.c, r.p)) self.selection.push({ c: r.c, p: r.p });
+    });
+    this.emit('select');
+  };
+
+  /**
+   * Indices that move together when the selection is dragged: each selected
+   * point plus, for on-curve points, their adjacent off-curve handles.
+   */
+  Store.prototype.dragSet = function () {
+    var cs = this.doc.glyph.contours;
+    var set = {};
+    this.selection.forEach(function (s) {
+      var c = cs[s.c];
+      if (!c) return;
+      set[s.c + ':' + s.p] = s;
+      if (c.points[s.p].type === 'on') {
+        var n = c.points.length;
+        [-1, 1].forEach(function (dir) {
+          var j = s.p + dir;
+          if (c.closed !== false) j = (j + n) % n;
+          if (j >= 0 && j < n && c.points[j].type === 'off') set[s.c + ':' + j] = { c: s.c, p: j };
+        });
+      }
+    });
+    return Object.keys(set).map(function (k) { return set[k]; });
+  };
+
+  /** Move the drag set by (dx, dy) font units (no checkpoint; caller handles it). */
+  Store.prototype.moveSelection = function (dx, dy) {
+    var self = this;
+    this.dragSet().forEach(function (r) {
+      var p = self.point(r);
+      p.x = Math.round((p.x + dx) * 100) / 100;
+      p.y = Math.round((p.y + dy) * 100) / 100;
+    });
+  };
+
+  /**
+   * Delete the selected points. Deleting an on-curve point also removes its
+   * neighbouring off-curve handles; contours left with fewer than two
+   * on-curve points are removed entirely.
+   */
+  Store.prototype.deleteSelection = function () {
+    if (!this.selection.length) return false;
+    var cs = this.doc.glyph.contours;
+    var kill = {};
+    var self = this;
+    this.dragSet().forEach(function (r) { kill[r.c + ':' + r.p] = true; });
+    this.selection.forEach(function (s) { kill[s.c + ':' + s.p] = true; });
+    this.checkpoint();
+    var kept = [];
+    cs.forEach(function (c, ci) {
+      var pts = c.points.filter(function (_, pi) { return !kill[ci + ':' + pi]; });
+      // Collapse runs of more than two off-curve points left behind.
+      pts = normalizeOffRuns(pts, c.closed !== false);
+      var ons = pts.filter(function (p) { return p.type === 'on'; }).length;
+      if (ons >= 2) kept.push({ closed: c.closed, points: pts });
+    });
+    this.doc.glyph.contours = kept;
+    this.selection = [];
+    self.emit('delete');
+    return true;
+  };
+
+  /** Drop off-curve points so no more than two sit between on-curve points. */
+  function normalizeOffRuns(pts, closed) {
+    var n = pts.length;
+    if (!n) return pts;
+    var start = -1;
+    for (var i = 0; i < n; i++) if (pts[i].type === 'on') { start = i; break; }
+    if (start < 0) return [];
+    var rotated = closed ? pts.slice(start).concat(pts.slice(0, start)) : pts.slice();
+    var out = [], run = [];
+    rotated.forEach(function (p) {
+      if (p.type === 'off') { run.push(p); return; }
+      if (run.length > 2) run = [run[0], run[run.length - 1]];
+      out = out.concat(run);
+      run = [];
+      out.push(p);
+    });
+    if (run.length > 2) run = [run[0], run[run.length - 1]];
+    return out.concat(run);
+  }
+
+  /** Insert points into contour `c` after index `afterIndex` (wraps for closed). */
+  Store.prototype.insertPoints = function (c, afterIndex, newPoints) {
+    var pts = this.doc.glyph.contours[c].points;
+    var args = [afterIndex + 1, 0].concat(newPoints);
+    Array.prototype.splice.apply(pts, args);
+  };
+
+  var GlyphState = {
+    Store: Store,
+    defaultDocument: defaultDocument,
+    defaultGlyph: defaultGlyph,
+    normalizeOffRuns: normalizeOffRuns,
+    clone: clone,
+    HISTORY_LIMIT: HISTORY_LIMIT
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = GlyphState;
+  else root.GlyphState = GlyphState;
+})(typeof window !== 'undefined' ? window : this);
