@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glyphsmith: Bézier glyph editor</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">Glyph<span>smith</span></div>
+    <div class="group" role="group" aria-label="Tools">
+      <button data-tool="select" title="Select and move points (V)">Select <kbd>V</kbd></button>
+      <button data-tool="add" title="Add points: click a segment to split it, click empty space to draw (P)">Add <kbd>P</kbd></button>
+      <button data-tool="pan" title="Pan the canvas (H, or hold Space)">Pan <kbd>H</kbd></button>
+    </div>
+    <div class="group">
+      <button id="btn-undo" title="Undo (Ctrl/Cmd+Z)">Undo</button>
+      <button id="btn-redo" title="Redo (Shift+Ctrl/Cmd+Z)">Redo</button>
+      <button id="btn-delete" title="Delete selected points (Delete)">Delete</button>
+    </div>
+    <div class="group">
+      <button id="btn-fit" title="Fit glyph to view (F)">Fit</button>
+      <button id="btn-fill" class="active" title="Toggle filled preview in the editor">Fill</button>
+      <button id="btn-snap" class="active" title="Snap dragged points to whole font units">Snap</button>
+    </div>
+    <div class="group right">
+      <button id="btn-load" title="Open a .glyphsmith file">Open</button>
+      <button id="btn-save" title="Download as .glyphsmith JSON">Save</button>
+      <button id="btn-svg" title="Download the outline as SVG">SVG</button>
+      <button id="btn-reset" title="Replace the document with the default &quot;a&quot;">Reset</button>
+      <input type="file" id="file-input" accept=".glyphsmith,.json,application/json" hidden>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="editor-wrap">
+      <canvas id="editor" tabindex="0" aria-label="Glyph outline editor"></canvas>
+      <div class="legend">
+        <span><i class="sq"></i>on-curve</span>
+        <span><i class="dot"></i>off-curve handle</span>
+        <span><i class="sq sel"></i>selected</span>
+        <span class="hint">drag to move &middot; shift-click to add to selection &middot; double-click a segment to toggle line/curve &middot; wheel to zoom &middot; space-drag to pan</span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="panel">
+        <h2>Preview</h2>
+        <canvas id="preview" aria-label="Live text preview"></canvas>
+        <label class="row">Text <input id="preview-text" type="text" value="banana bread"></label>
+        <label class="row">Size <input id="preview-size" type="range" min="24" max="200" value="72">
+          <span id="preview-size-label">72px</span></label>
+        <label class="row check"><input id="preview-stamp" type="checkbox"> Stamp glyph for every letter</label>
+        <label class="row check"><input id="preview-dark" type="checkbox"> Dark paper</label>
+      </div>
+
+      <div class="panel">
+        <h2>Glyph</h2>
+        <label class="row">Character <input id="glyph-char" type="text" maxlength="1"></label>
+        <label class="row">Advance width <input id="glyph-advance" type="number" step="1"></label>
+        <dl class="stats">
+          <dt>Contours</dt><dd id="info-contours"></dd>
+          <dt>Points</dt><dd id="info-points"></dd>
+          <dt>Bounding box</dt><dd id="info-bbox"></dd>
+          <dt>Outline length</dt><dd id="info-length"></dd>
+        </dl>
+      </div>
+
+      <div class="panel">
+        <h2>Point</h2>
+        <div class="xy">
+          <label>x <input id="pt-x" type="number" step="1"></label>
+          <label>y <input id="pt-y" type="number" step="1"></label>
+        </div>
+        <dl class="stats">
+          <dt>Selection</dt><dd id="info-selection"></dd>
+          <dt>Cursor</dt><dd id="info-cursor"></dd>
+          <dt>Zoom</dt><dd id="info-zoom"></dd>
+        </dl>
+      </div>
+      <p id="status-msg" role="status"></p>
+    </aside>
+  </main>
+
+  <script src="js/geometry.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/io.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/preview.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
