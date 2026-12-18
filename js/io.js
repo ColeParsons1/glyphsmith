@@ -1,0 +1,136 @@
+/*
+ * Glyphsmith I/O: .glyphsmith JSON serialisation with validation, SVG export,
+ * browser download/upload helpers and localStorage autosave.
+ *
+ * serialize/parse/toSVG are DOM-free and exported for Node tests; the
+ * download/upload helpers only run in the browser.
+ */
+(function (root) {
+  'use strict';
+
+  var Geometry = (typeof module !== 'undefined' && module.exports)
+    ? require('./geometry.js') : root.Geometry;
+
+  var AUTOSAVE_KEY = 'glyphsmith.autosave.v1';
+
+  function GlyphError(message) {
+    this.name = 'GlyphError';
+    this.message = message;
+    this.stack = (new Error(message)).stack;
+  }
+  GlyphError.prototype = Object.create(Error.prototype);
+  GlyphError.prototype.constructor = GlyphError;
+
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+
+  /** Pretty JSON with one point per line, small enough to diff by hand. */
+  function serialize(doc) {
+    validate(doc);
+    var copy = JSON.parse(JSON.stringify(doc));
+    var text = JSON.stringify(copy, null, 2);
+    // Collapse {"x":..,"y":..,"type":..} objects onto one line.
+    return text.replace(/\{\s*"x": ([^,]+),\s*"y": ([^,]+),\s*"type": "(on|off)"\s*\}/g,
+      '{ "x": $1, "y": $2, "type": "$3" }') + '\n';
+  }
+
+  /** Throws GlyphError describing the first problem found. */
+  function validate(doc) {
+    if (!doc || typeof doc !== 'object') throw new GlyphError('document must be an object');
+    if (doc.format !== 'glyphsmith') throw new GlyphError('not a .glyphsmith file (format field missing)');
+    if (doc.version !== 1) throw new GlyphError('unsupported version ' + doc.version);
+    ['unitsPerEm', 'ascender', 'descender', 'xHeight'].forEach(function (k) {
+      if (!isNum(doc[k])) throw new GlyphError(k + ' must be a number');
+    });
+    var g = doc.glyph;
+    if (!g || typeof g !== 'object') throw new GlyphError('glyph missing');
+    if (typeof g.name !== 'string' || !g.name) throw new GlyphError('glyph.name must be a non-empty string');
+    if (!isNum(g.advanceWidth) || g.advanceWidth < 0) throw new GlyphError('glyph.advanceWidth must be >= 0');
+    if (!Array.isArray(g.contours)) throw new GlyphError('glyph.contours must be an array');
+    g.contours.forEach(function (c, ci) {
+      if (!c || !Array.isArray(c.points)) throw new GlyphError('contour ' + ci + ' has no points array');
+      var ons = 0;
+      c.points.forEach(function (p, pi) {
+        if (!p || !isNum(p.x) || !isNum(p.y)) {
+          throw new GlyphError('contour ' + ci + ' point ' + pi + ' needs numeric x and y');
+        }
+        if (p.type !== 'on' && p.type !== 'off') {
+          throw new GlyphError('contour ' + ci + ' point ' + pi + ' type must be "on" or "off"');
+        }
+        if (p.type === 'on') ons++;
+      });
+      if (c.points.length && ons === 0) throw new GlyphError('contour ' + ci + ' has no on-curve points');
+    });
+    return true;
+  }
+
+  /** Parse and validate .glyphsmith text; fills optional fields with defaults. */
+  function parse(text) {
+    var doc;
+    try { doc = JSON.parse(text); } catch (e) { throw new GlyphError('invalid JSON: ' + e.message); }
+    if (doc && typeof doc === 'object' && doc.glyph) {
+      if (doc.capHeight === undefined) doc.capHeight = 700;
+      doc.glyph.contours = (doc.glyph.contours || []).map(function (c) {
+        return { closed: c.closed !== false, points: c.points };
+      });
+      if (doc.glyph.unicode === undefined) doc.glyph.unicode = doc.glyph.name;
+    }
+    validate(doc);
+    return doc;
+  }
+
+  /** Standalone SVG of the glyph, sized to the em box and advance width. */
+  function toSVG(doc) {
+    var height = doc.ascender - doc.descender;
+    var d = Geometry.glyphToPathData(doc.glyph, doc.ascender);
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + doc.glyph.advanceWidth + ' ' +
+      height + '" width="' + doc.glyph.advanceWidth + '" height="' + height + '">\n' +
+      '  <path fill="#111" fill-rule="nonzero" d="' + d + '"/>\n</svg>\n';
+  }
+
+  function download(filename, text, mime) {
+    var blob = new Blob([text], { type: mime || 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 0);
+  }
+
+  /** Read a File chosen in an <input type=file>; resolves to a parsed document. */
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        try { resolve(parse(String(reader.result))); } catch (e) { reject(e); }
+      };
+      reader.onerror = function () { reject(new GlyphError('could not read file')); };
+      reader.readAsText(file);
+    });
+  }
+
+  function autosave(doc) {
+    try { root.localStorage.setItem(AUTOSAVE_KEY, serialize(doc)); } catch (e) { /* private mode */ }
+  }
+
+  function loadAutosave() {
+    try {
+      var text = root.localStorage.getItem(AUTOSAVE_KEY);
+      return text ? parse(text) : null;
+    } catch (e) { return null; }
+  }
+
+  function clearAutosave() {
+    try { root.localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* ignore */ }
+  }
+
+  var GlyphIO = {
+    GlyphError: GlyphError, serialize: serialize, parse: parse, validate: validate,
+    toSVG: toSVG, download: download, readFile: readFile,
+    autosave: autosave, loadAutosave: loadAutosave, clearAutosave: clearAutosave
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = GlyphIO;
+  else root.GlyphIO = GlyphIO;
+})(typeof window !== 'undefined' ? window : this);

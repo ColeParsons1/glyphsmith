@@ -1,0 +1,121 @@
+// Run with: node tests/state_io.test.js
+'use strict';
+var assert = require('assert');
+var S = require('../js/state.js');
+var IO = require('../js/io.js');
+
+var passed = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok   ' + name); }
+  catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + e.message); }
+}
+
+console.log('state.js + io.js');
+
+test('serialize/parse round-trips the default document', function () {
+  var doc = S.defaultDocument();
+  var text = IO.serialize(doc);
+  assert.deepStrictEqual(IO.parse(text), doc);
+  assert.ok(/\{ "x": 470, "y": 500, "type": "on" \}/.test(text), 'one point per line');
+});
+
+test('parse rejects malformed documents with a clear message', function () {
+  assert.throws(function () { IO.parse('{nope'); }, /invalid JSON/);
+  assert.throws(function () { IO.parse('{"format":"svg"}'); }, /not a .glyphsmith/);
+  var doc = S.defaultDocument();
+  doc.glyph.contours[0].points[0].type = 'corner';
+  assert.throws(function () { IO.parse(JSON.stringify(doc)); }, /type must be/);
+  doc = S.defaultDocument();
+  doc.glyph.contours[1].points[0].x = 'left';
+  assert.throws(function () { IO.parse(JSON.stringify(doc)); }, /numeric x and y/);
+});
+
+test('parse fills optional fields', function () {
+  var doc = S.defaultDocument();
+  delete doc.capHeight;
+  delete doc.glyph.unicode;
+  delete doc.glyph.contours[0].closed;
+  var back = IO.parse(JSON.stringify(doc));
+  assert.strictEqual(back.capHeight, 700);
+  assert.strictEqual(back.glyph.unicode, 'a');
+  assert.strictEqual(back.glyph.contours[0].closed, true);
+});
+
+test('toSVG produces a standalone svg path', function () {
+  var svg = IO.toSVG(S.defaultDocument());
+  assert.ok(svg.indexOf('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 1000"') === 0);
+  assert.ok(/d="M[^"]+Z"/.test(svg));
+});
+
+test('undo/redo restores exact snapshots', function () {
+  var st = new S.Store();
+  var before = JSON.stringify(st.doc);
+  st.selection = [{ c: 0, p: 0 }];
+  st.checkpoint();
+  st.moveSelection(10, -5);
+  var moved = JSON.stringify(st.doc);
+  assert.notStrictEqual(moved, before);
+  assert.ok(st.undo());
+  assert.strictEqual(JSON.stringify(st.doc), before);
+  assert.ok(st.redo());
+  assert.strictEqual(JSON.stringify(st.doc), moved);
+  assert.ok(!st.redo(), 'nothing left to redo');
+});
+
+test('new checkpoint clears redo; no-op checkpoints are discarded', function () {
+  var st = new S.Store();
+  st.checkpoint();
+  st.doc.glyph.advanceWidth = 600;
+  st.undo();
+  assert.ok(st.canRedo());
+  st.checkpoint();
+  assert.ok(!st.canRedo());
+  st.discardCheckpointIfUnchanged();
+  assert.ok(!st.canUndo());
+});
+
+test('dragging an on-curve point carries its handles', function () {
+  var st = new S.Store();
+  // Outer contour index 3 is on(530,20) with off handles at 2 and... none after.
+  st.selection = [{ c: 1, p: 3 }];          // counter on(260,430): handles at 2 and 4
+  var refs = st.dragSet().map(function (r) { return r.p; }).sort();
+  assert.deepStrictEqual(refs, [2, 3, 4]);
+  st.selection = [{ c: 1, p: 0 }];          // wraps: handle at 1, previous is on(400,110)
+  refs = st.dragSet().map(function (r) { return r.p; }).sort();
+  assert.deepStrictEqual(refs, [0, 1]);
+});
+
+test('deleting an on-curve point removes its handles and keeps the contour valid', function () {
+  var st = new S.Store();
+  var n = st.doc.glyph.contours[1].points.length;
+  st.selection = [{ c: 1, p: 3 }];
+  assert.ok(st.deleteSelection());
+  var pts = st.doc.glyph.contours[1].points;
+  assert.strictEqual(pts.length, n - 3);
+  IO.validate(st.doc);
+  // Never more than two off-curve points in a row.
+  var run = 0, maxRun = 0;
+  pts.concat(pts).forEach(function (p) { run = p.type === 'off' ? run + 1 : 0; maxRun = Math.max(maxRun, run); });
+  assert.ok(maxRun <= 2);
+  st.undo();
+  assert.strictEqual(st.doc.glyph.contours[1].points.length, n);
+});
+
+test('deleting most of a contour removes it', function () {
+  var st = new S.Store();
+  var refs = [];
+  st.doc.glyph.contours[1].points.forEach(function (_, i) { if (i > 0) refs.push({ c: 1, p: i }); });
+  st.select(refs, false);
+  st.deleteSelection();
+  assert.strictEqual(st.doc.glyph.contours.length, 1);
+});
+
+test('normalizeOffRuns keeps at most two handles between on-curve points', function () {
+  var on = function (x) { return { x: x, y: 0, type: 'on' }; };
+  var off = function (x) { return { x: x, y: 1, type: 'off' }; };
+  var out = S.normalizeOffRuns([on(0), off(1), off(2), off(3), on(4)], false);
+  assert.deepStrictEqual(out.map(function (p) { return p.x; }), [0, 1, 3, 4]);
+});
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+if (failed) process.exit(1);

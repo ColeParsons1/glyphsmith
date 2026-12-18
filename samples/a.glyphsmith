@@ -1,0 +1,62 @@
+{
+  "format": "glyphsmith",
+  "version": 1,
+  "unitsPerEm": 1000,
+  "ascender": 750,
+  "descender": -250,
+  "xHeight": 500,
+  "capHeight": 700,
+  "glyph": {
+    "name": "a",
+    "unicode": "a",
+    "advanceWidth": 560,
+    "contours": [
+      {
+        "closed": true,
+        "points": [
+          { "x": 470, "y": 500, "type": "on" },
+          { "x": 470, "y": 90, "type": "on" },
+          { "x": 470, "y": 40, "type": "off" },
+          { "x": 490, "y": 20, "type": "off" },
+          { "x": 530, "y": 20, "type": "on" },
+          { "x": 530, "y": -10, "type": "on" },
+          { "x": 450, "y": -10, "type": "on" },
+          { "x": 420, "y": -10, "type": "off" },
+          { "x": 400, "y": 20, "type": "off" },
+          { "x": 400, "y": 60, "type": "on" },
+          { "x": 360, "y": 10, "type": "off" },
+          { "x": 310, "y": -10, "type": "off" },
+          { "x": 240, "y": -10, "type": "on" },
+          { "x": 120, "y": -10, "type": "off" },
+          { "x": 40, "y": 100, "type": "off" },
+          { "x": 40, "y": 250, "type": "on" },
+          { "x": 40, "y": 400, "type": "off" },
+          { "x": 120, "y": 510, "type": "off" },
+          { "x": 240, "y": 510, "type": "on" },
+          { "x": 310, "y": 510, "type": "off" },
+          { "x": 360, "y": 490, "type": "off" },
+          { "x": 400, "y": 440, "type": "on" },
+          { "x": 400, "y": 500, "type": "on" }
+        ]
+      },
+      {
+        "closed": true,
+        "points": [
+          { "x": 400, "y": 390, "type": "on" },
+          { "x": 370, "y": 420, "type": "off" },
+          { "x": 320, "y": 430, "type": "off" },
+          { "x": 260, "y": 430, "type": "on" },
+          { "x": 180, "y": 430, "type": "off" },
+          { "x": 130, "y": 350, "type": "off" },
+          { "x": 130, "y": 250, "type": "on" },
+          { "x": 130, "y": 150, "type": "off" },
+          { "x": 180, "y": 70, "type": "off" },
+          { "x": 260, "y": 70, "type": "on" },
+          { "x": 320, "y": 70, "type": "off" },
+          { "x": 370, "y": 80, "type": "off" },
+          { "x": 400, "y": 110, "type": "on" }
+        ]
+      }
+    ]
+  }
+}
