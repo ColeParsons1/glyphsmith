@@ -106,7 +106,12 @@ Node; in-browser frame-rate profiling is not instrumented yet.
 - **TrueType conversion** (`js/font.js`): cubic segments become quadratics
   via `cubicToQuadratics`, single-handle segments stay quadratic, coordinates
   are rounded to integers, implied on-curve points (exact midpoints of two
-  handles) are dropped and open contours are closed.
+  handles) are dropped and open contours are closed. `buildTrueType(doc)`
+  assembles a complete, deterministic `.ttf` (`head`, `hhea`, `maxp`,
+  `OS/2`, `hmtx`, `cmap` formats 4 and 12, `loca`, `glyf`, `name`, `post`)
+  holding `.notdef`, space and the glyph; the default "a" is 952 bytes.
+  Tests re-read it with an independent sfnt parser, and Chrome's font
+  sanitizer loads it through the `FontFace` API (advance 560, space 260).
 
 ## Requirements
 
