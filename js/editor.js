@@ -31,7 +31,7 @@
     this.needsFit = true;
     var self = this;
     store.subscribe(function (reason) {
-      if (reason === 'load') { self.drawing = null; self.needsFit = true; }
+      if (reason === 'load') { self.drawing = null; self.pendingOut = null; self.needsFit = true; }
       self.render();
     });
     this.bind();
@@ -135,24 +135,29 @@
   /** Toggle a segment between a straight line and a cubic curve. */
   Editor.prototype.toggleSegment = function (c, seg) { this.store.toggleSegment(c, seg); };
 
-  /** Add tool click on empty canvas: extend or close the contour being drawn. */
-  Editor.prototype.addFreePoint = function (fp, hitRef) {
+  /**
+   * Add tool click on empty canvas: extend or close the contour being
+   * drawn. The pointer stays down afterwards, so dragging pulls handles out
+   * of the new point (see onMove's 'pen' drag).
+   */
+  Editor.prototype.addFreePoint = function (fp, hitRef, pos) {
     var store = this.store;
     var cs = store.doc.glyph.contours;
     var pt = { x: this.snapValue(fp.x), y: this.snapValue(fp.y), type: 'on' };
+    var out = this.pendingOut;
+    this.pendingOut = null;
     if (this.drawing !== null && cs[this.drawing]) {
       var contour = cs[this.drawing];
       if (hitRef && hitRef.c === this.drawing && hitRef.p === 0 && contour.points.length >= 3) {
-        store.checkpoint();
-        contour.closed = true;
+        store.appendPoint(this.drawing, null, out, true);
         this.drawing = null;
         store.selection = [];
         store.emit('close');
         return;
       }
-      store.checkpoint();
-      contour.points.push(pt);
-      store.selection = [{ c: this.drawing, p: contour.points.length - 1 }];
+      var idx = store.appendPoint(this.drawing, pt, out, false);
+      store.selection = [{ c: this.drawing, p: idx }];
+      if (pos) this.drag = { kind: 'pen', c: this.drawing, p: idx, start: pos };
       store.emit('add');
       return;
     }
@@ -160,6 +165,7 @@
     cs.push({ closed: false, points: [pt] });
     this.drawing = cs.length - 1;
     store.selection = [{ c: this.drawing, p: 0 }];
+    if (pos) this.drag = { kind: 'pen', c: this.drawing, p: 0, start: pos };
     store.emit('add');
   };
 
@@ -177,6 +183,7 @@
       }
     }
     this.drawing = null;
+    this.pendingOut = null;
     this.store.emit('finish');
   };
 
@@ -275,7 +282,8 @@
         if (seg && this.drawing === null) {
           this.insertOnSegment(seg.c, seg.seg, seg.hit.t);
         } else {
-          this.addFreePoint(this.toFont(pos.x, pos.y), null);
+          this.addFreePoint(this.toFont(pos.x, pos.y), null, pos);
+          return;
         }
       } else {
         this.addFreePoint(this.toFont(pos.x, pos.y), hit);
@@ -327,6 +335,17 @@
       this.render();
       return;
     }
+    if (d.kind === 'pen') {
+      if (Math.hypot(pos.x - d.start.x, pos.y - d.start.y) < 3 && !d.pulled) return;
+      var D = this.toFont(pos.x, pos.y);
+      D = { x: this.snapValue(D.x), y: this.snapValue(D.y) };
+      d.p = store.pullHandle(d.c, d.p, D);
+      d.pulled = true;
+      this.pendingOut = D;
+      store.selection = [{ c: d.c, p: d.p }];
+      store.emit('drag');
+      return;
+    }
     if (d.kind === 'marquee') {
       d.now = pos;
       var a = this.toFont(Math.min(d.start.x, pos.x), Math.max(d.start.y, pos.y));
@@ -360,6 +379,7 @@
     var d = this.drag;
     this.drag = null;
     if (!d) return;
+    if (d.kind === 'pen') { this.store.emit('commit'); return; }
     if (d.kind === 'points') {
       this.store.discardCheckpointIfUnchanged();
       this.store.emit('commit');

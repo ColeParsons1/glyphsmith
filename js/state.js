@@ -565,6 +565,52 @@
     return this.clipboard.length;
   };
 
+  /**
+   * Pen-tool drag: while drawing, dragging from the newest on-curve point
+   * `p` of contour `c` towards D pulls out symmetric handles. The incoming
+   * segment becomes a cubic whose second handle is P mirrored through D
+   * (2P - D). If it is already a cubic (appendPoint started it from the
+   * previous point's pulled handle) only that second handle moves;
+   * otherwise its first handle sits a third of the way along.
+   * Marks P smooth and returns its (possibly shifted) index. No checkpoint:
+   * the click that added the point already recorded one.
+   */
+  Store.prototype.pullHandle = function (c, p, D) {
+    var contour = this.doc.glyph.contours[c], pts = contour.points, P = pts[p];
+    P.smooth = true;
+    if (p === 0) return p;
+    var c2 = { x: round2(2 * P.x - D.x), y: round2(2 * P.y - D.y), type: 'off' };
+    if (pts[p - 1].type === 'off') {
+      pts[p - 1].x = c2.x; pts[p - 1].y = c2.y;
+      return p;
+    }
+    var prev = pts[p - 1];
+    var c1 = { x: round2(prev.x + (P.x - prev.x) / 3), y: round2(prev.y + (P.y - prev.y) / 3), type: 'off' };
+    pts.splice(p, 0, c1, c2);
+    return p + 2;
+  };
+
+  /**
+   * Append on-curve point `pt` to the drawn contour `c` (or close it onto
+   * its first point when `close` is true). If the last point has a pending
+   * outgoing handle from a pen drag, the new segment starts as a cubic
+   * leaving along that handle. Records an undo step; returns the new
+   * point's index (or 0 when closing).
+   */
+  Store.prototype.appendPoint = function (c, pt, pendingOut, close) {
+    var contour = this.doc.glyph.contours[c];
+    var target = close ? contour.points[0] : pt;
+    this.checkpoint();
+    if (pendingOut) {
+      var h2 = G.lerp(pendingOut, target, 2 / 3);
+      contour.points.push({ x: round2(pendingOut.x), y: round2(pendingOut.y), type: 'off' },
+                          { x: round2(h2.x), y: round2(h2.y), type: 'off' });
+    }
+    if (close) { contour.closed = true; return 0; }
+    contour.points.push({ x: pt.x, y: pt.y, type: 'on' });
+    return contour.points.length - 1;
+  };
+
   var GlyphState = {
     alignSmooth: alignSmooth,
     reversedPoints: reversedPoints,

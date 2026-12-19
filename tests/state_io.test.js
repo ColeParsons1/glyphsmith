@@ -400,5 +400,33 @@ test('copy and paste duplicate whole contours with a growing offset', function (
   assert.strictEqual(st.paste(), 1);
 });
 
+test('pen drags pull symmetric handles and curve the next segment', function () {
+  var doc = S.defaultDocument();
+  doc.glyph.contours = [{ closed: false, points: [{ x: 0, y: 0, type: 'on' }] }];
+  var st = new S.Store(doc);
+  var i = st.appendPoint(0, { x: 300, y: 0 }, null, false);
+  assert.strictEqual(i, 1);
+  i = st.pullHandle(0, i, { x: 400, y: 100 });          // drag up-right from (300,0)
+  var pts = st.doc.glyph.contours[0].points;
+  assert.strictEqual(i, 3);
+  assert.deepStrictEqual(pts.slice(1, 3), [{ x: 100, y: 0, type: 'off' }, { x: 200, y: -100, type: 'off' }]);
+  assert.strictEqual(pts[3].smooth, true);
+  i = st.pullHandle(0, i, { x: 350, y: 50 });           // keep dragging: same segment updates
+  assert.strictEqual(i, 3);
+  assert.deepStrictEqual(pts[2], { x: 250, y: -50, type: 'off' });
+  // The next click leaves along the pulled handle.
+  i = st.appendPoint(0, { x: 600, y: 200 }, { x: 350, y: 50 }, false);
+  assert.deepStrictEqual(pts.slice(4), [
+    { x: 350, y: 50, type: 'off' }, { x: 516.67, y: 150, type: 'off' }, { x: 600, y: 200, type: 'on' }]);
+  // Closing with a pending handle curves the closing segment too.
+  st.appendPoint(0, null, { x: 700, y: 300 }, true);
+  var c = st.doc.glyph.contours[0];
+  assert.strictEqual(c.closed, true);
+  assert.deepStrictEqual(c.points.slice(-2), [{ x: 700, y: 300, type: 'off' }, { x: 233.33, y: 100, type: 'off' }]);
+  IO.validate(st.doc);
+  var segs = G.contourSegments(c);
+  assert.deepStrictEqual(segs.map(function (s) { return s.type; }), ['cubic', 'cubic', 'cubic']);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);

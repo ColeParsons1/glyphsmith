@@ -27,9 +27,10 @@ must stay inside a stated deviation for rendering, bounding boxes must find
 interior extrema or hit-testing and metrics are wrong, and all of it is the
 foundation for real OpenType export (roadmap).
 
-**How it is scored** — `node tests/geometry.test.js` (17 tests, all
-passing, plus 10 state/I-O tests in `node tests/state_io.test.js`; measured
-2026-12-18, Node 24, suite runs in ~0.2s). The kernel is verified against
+**How it is scored** — `node tests/geometry.test.js` (19 tests, all
+passing, plus 29 state/I-O tests in `node tests/state_io.test.js` and 9
+TrueType tests in `node tests/font.test.js`; measured 2026-12-18, Node 24,
+the three scripts run in ~1.5s on the network share). The kernel is verified against
 *analytic* values, not golden files. The tolerances actually asserted:
 
 | property | asserted against | tolerance |
@@ -64,7 +65,9 @@ Node; in-browser frame-rate profiling is not instrumented yet.
   - **Add** tool: click a segment to split it at that spot (cubics are split
     exactly with de Casteljau, so the shape doesn't change); click empty
     space to draw a new contour, then click its first point (or press Esc) to
-    close it
+    close it. Pen-style: press and drag while placing a point to pull out
+    symmetric handles (the point becomes smooth), and the next segment
+    leaves along the pulled handle
   - Double-click a segment to switch it between a straight line and a curve
   - **Smooth** (S) marks the selected on-curve points as smooth (drawn as
     round dots) and swings their handles onto one line, keeping each
@@ -288,7 +291,7 @@ js/font.js          TrueType quadratic contours (Node-importable)
 js/editor.js        canvas rendering and interaction
 js/preview.js       sample-word and waterfall preview
 js/app.js           wires toolbar, inspector and panels together
-samples/            a.glyphsmith and a.svg (the default glyph)
+samples/            a.glyphsmith, a.svg and a.ttf (the default glyph)
 tests/              Node test scripts
 ```
 
@@ -297,20 +300,14 @@ tests/              Node test scripts
 Most future milestones stay on the geometry kernel, since every feature
 sits on it:
 
-- **OpenType/TrueType export**: cubic-to-quadratic conversion with a
-  bounded-approximation-error guarantee, `glyf` table assembly, and round-trip
-  tests that re-parse the generated font — the kernel's graduation exam.
+- **Fuller font export**: single-glyph TrueType export with a proven
+  cubic-to-quadratic bound now ships; next are multi-glyph fonts, hinting-free
+  `GPOS` kerning and an OpenType/CFF variant that keeps the cubics.
 - **Remove-overlap**: contour booleans (union with the non-zero winding
   rule), the hardest piece of geometry still missing, with correctness tests
   against known results.
-- **Cubic-to-quadratic error budget**: extend the flattening-tolerance
-  machinery to quantify and report the worst-case deviation of a converted
-  outline.
-- Smooth vs. corner points with handle symmetry constraints
 - Multiple glyphs per document with kerning pairs in the preview
 - Component glyphs and anchors for diacritics
-- Pen-tool handle dragging while drawing new contours (currently new
-  contours start as straight segments and are curved with a double-click)
 
 ## License
 
