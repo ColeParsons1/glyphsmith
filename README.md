@@ -71,6 +71,10 @@ Node; in-browser frame-rate profiling is not instrumented yet.
     stays smooth. Saved as `"smooth": true` on the point
   - Delete/Backspace removes points along with their handles; a contour left
     with fewer than two on-curve points is removed
+  - **Flip H** / **Flip V** mirror the selected points (with their
+    handles), or the whole glyph when nothing is selected, across the
+    centre of their bounding box; fully mirrored contours are reversed too
+    so the fill stays correct
   - **Reverse** flips the direction of the selected contours (all of them
     when nothing is selected); **Fix directions** finds each contour's
     nesting depth and makes outer contours clockwise and counters

@@ -357,5 +357,28 @@ test('a run of nudges is a single undo step', function () {
   assert.strictEqual(st.nudge(1, 1), false);
 });
 
+test('flip mirrors the glyph, keeps winding correct and undoes cleanly', function () {
+  var st = new S.Store();
+  var box = G.glyphBBox(st.doc.glyph);
+  st.flip('x');
+  var flipped = G.glyphBBox(st.doc.glyph);
+  assert.ok(Math.abs(flipped.minX - box.minX) < 0.01 && Math.abs(flipped.maxX - box.maxX) < 0.01);
+  assert.deepStrictEqual(st.doc.glyph.contours[0].points[0], { x: 100, y: 500, type: 'on' });
+  assert.strictEqual(st.correctDirections(), 0, 'outer still clockwise, counter still counter-clockwise');
+  st.flip('x');
+  assert.deepStrictEqual(st.doc, S.defaultDocument(), 'flipping twice is identity');
+  st.undo(); st.undo();
+  assert.deepStrictEqual(st.doc, S.defaultDocument());
+  // Flipping part of a contour only mirrors the selected points (with handles).
+  st.selection = [{ c: 1, p: 3 }];
+  st.flip('y');
+  assert.deepStrictEqual(st.doc.glyph.contours[1].points.slice(2, 5), [
+    { x: 320, y: 430, type: 'off' }, { x: 260, y: 430, type: 'on' }, { x: 180, y: 430, type: 'off' }]);
+  st.selection = [{ c: 1, p: 6 }];
+  st.flip('y');
+  var p = st.doc.glyph.contours[1].points;
+  assert.deepStrictEqual([p[5].y, p[6].y, p[7].y], [150, 250, 350]);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);

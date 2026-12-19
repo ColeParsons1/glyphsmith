@@ -34,6 +34,8 @@
     var r = store.toggleSmooth();
     flash(r === null ? 'Select an on-curve point first' : (r ? 'Smooth point' : 'Corner point'));
   };
+  $('btn-flip-h').onclick = function () { store.flip('x'); };
+  $('btn-flip-v').onclick = function () { store.flip('y'); };
   $('btn-reverse').onclick = function () {
     var sel = store.selectedContours();
     var n = store.reverseContours(sel.length ? sel : null);

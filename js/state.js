@@ -501,6 +501,37 @@
     });
   };
 
+  /**
+   * Mirror the selection (or the whole glyph when nothing is selected)
+   * across the vertical ('x') or horizontal ('y') centre line of its points.
+   * Whole contours that get mirrored are also reversed so their winding,
+   * and with it the fill, stays correct.
+   */
+  Store.prototype.flip = function (axis) {
+    var cs = this.doc.glyph.contours, self = this;
+    var refs = this.selection.length ? this.dragSet() : [];
+    if (!refs.length) {
+      cs.forEach(function (c, ci) { c.points.forEach(function (_, pi) { refs.push({ c: ci, p: pi }); }); });
+    }
+    if (!refs.length) return false;
+    var lo = Infinity, hi = -Infinity;
+    refs.forEach(function (r) { var v = self.point(r)[axis]; lo = Math.min(lo, v); hi = Math.max(hi, v); });
+    var sum = lo + hi;
+    this.checkpoint();
+    var count = {};
+    refs.forEach(function (r) {
+      var p = self.point(r);
+      p[axis] = round2(sum - p[axis]);
+      count[r.c] = (count[r.c] || 0) + 1;
+    });
+    Object.keys(count).forEach(function (ci) {
+      if (count[ci] === cs[ci].points.length) cs[ci].points = reversedPoints(cs[ci]);
+    });
+    this.selection = this.validSelection();
+    this.emit('flip');
+    return true;
+  };
+
   var GlyphState = {
     alignSmooth: alignSmooth,
     reversedPoints: reversedPoints,
