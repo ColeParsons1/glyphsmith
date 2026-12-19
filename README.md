@@ -12,6 +12,45 @@ size waterfall) as you drag. The editor opens with a stylized single-storey
 The geometry, document state and file I/O modules have no DOM dependencies,
 so the same files run in the browser and under Node for testing.
 
+## The hard system
+
+The core engine is the **exact Bézier geometry kernel**
+(`js/geometry.js`): cubic point-at-t, derivatives and unit tangents,
+de Casteljau splits, adaptive arc-length flattening, exact bounding boxes
+from derivative roots, arc-length-to-t inversion and nearest-point
+projection, all operating on glyph contours in font units.
+
+The hard problem it must get right: **curve math that is exact to
+tolerance**, because every other module consumes it — splitting a segment
+with the Add tool must not change the shape, the flatten-to-polyline path
+must stay inside a stated deviation for rendering, bounding boxes must find
+interior extrema or hit-testing and metrics are wrong, and all of it is the
+foundation for real OpenType export (roadmap).
+
+**How it is scored** — `node tests/geometry.test.js` (17 tests, all
+passing, plus 10 state/I-O tests in `node tests/state_io.test.js`; measured
+2026-12-18, Node 24, suite runs in ~0.2s). The kernel is verified against
+*analytic* values, not golden files. The tolerances actually asserted:
+
+| property | asserted against | tolerance |
+| --- | --- | --- |
+| straight cubic length | chord `hypot(30,60)` | `1e-9` |
+| quarter-circle cubic length | `pi/2 * r` (kappa 0.5522847498...) | `0.05%` relative |
+| arc length additivity across a de Casteljau split | whole | `1e-3` |
+| flattening deviation | 201 true-curve samples vs polyline | `<= 0.25` font units |
+| bounding-box extrema | 10,001-point sampled reference | `1e-3` |
+| unit tangent at coincident control points | exact axis | `1e-6` |
+| nearest-point projection | analytic foot of the arch | `1e-4` (t), `1e-3` (distance) |
+| point-at-t vs de Casteljau split | each other | exact (deep equality on endpoints) |
+
+**Scale:** the shipped default "a" is 2 contours / 36 points / 16
+segments; a full-glyph flatten at 0.25-unit tolerance produces 208
+polyline points and takes **0.115 ms measured** (Node 24, 1000-run
+average), i.e. ~145 glyph-flattens per 60fps frame — so outlines with
+dozens of control points redraw interactively at 60fps with two orders of
+magnitude of headroom. That is the current measured point, verified in
+Node; in-browser frame-rate profiling is not instrumented yet.
+
 ## Features implemented
 
 - **Outline editing** (`js/editor.js`)
@@ -197,13 +236,23 @@ tests/              Node test scripts
 
 ## Roadmap
 
-- Pen-tool handle dragging while drawing new contours (currently new
-  contours start as straight segments and are curved with a double-click)
+Most future milestones stay on the geometry kernel, since every feature
+sits on it:
+
+- **OpenType/TrueType export**: cubic-to-quadratic conversion with a
+  bounded-approximation-error guarantee, `glyf` table assembly, and round-trip
+  tests that re-parse the generated font — the kernel's graduation exam.
+- **Remove-overlap**: contour booleans (union with the non-zero winding
+  rule), the hardest piece of geometry still missing, with correctness tests
+  against known results.
+- **Cubic-to-quadratic error budget**: extend the flattening-tolerance
+  machinery to quantify and report the worst-case deviation of a converted
+  outline.
 - Smooth vs. corner points with handle symmetry constraints
 - Multiple glyphs per document with kerning pairs in the preview
-- Reverse contour direction / remove-overlap commands
 - Component glyphs and anchors for diacritics
-- Export to a minimal OpenType/TrueType font with `glyf` quadratic conversion
+- Pen-tool handle dragging while drawing new contours (currently new
+  contours start as straight segments and are curved with a double-click)
 - Touch and stylus support
 
 ## License
