@@ -311,6 +311,48 @@
     return { t: t, point: p, distance: dist(p, q) };
   }
 
+  /** Point on a quadratic Bézier at t. */
+  function quadPoint(p0, q, p1, t) {
+    var mt = 1 - t;
+    return pt(mt * mt * p0.x + 2 * mt * t * q.x + t * t * p1.x,
+              mt * mt * p0.y + 2 * mt * t * q.y + t * t * p1.y);
+  }
+
+  /* Third difference |p3 - 3p2 + 3p1 - p0|: drives the quadratic error. */
+  function thirdDifference(p0, p1, p2, p3) {
+    return Math.hypot(p3.x - 3 * p2.x + 3 * p1.x - p0.x, p3.y - 3 * p2.y + 3 * p1.y - p0.y);
+  }
+
+  /**
+   * Approximate a cubic with quadratics, each within `tolerance` of the
+   * cubic. For a single piece the midpoint quadratic with control
+   * (3(p1 + p2) - (p0 + p3)) / 4 deviates by at most
+   * sqrt(3)/36 * |p3 - 3p2 + 3p1 - p0| (compared at equal t), and cutting
+   * the cubic into n equal-t pieces divides that third difference by n^3,
+   * so n = ceil(cbrt(bound / tolerance)) pieces is guaranteed to fit.
+   * Returns [{p0, q, p1, bound}], contiguous from p0 to p3.
+   */
+  function cubicToQuadratics(p0, p1, p2, p3, tolerance) {
+    tolerance = tolerance || 1;
+    var whole = Math.sqrt(3) / 36 * thirdDifference(p0, p1, p2, p3);
+    var n = Math.max(1, Math.ceil(Math.cbrt(whole / tolerance) - 1e-9));
+    var out = [], rest = [p0, p1, p2, p3];
+    for (var i = 0; i < n; i++) {
+      var piece;
+      if (i === n - 1) piece = rest;
+      else {
+        var halves = cubicSplit(rest[0], rest[1], rest[2], rest[3], 1 / (n - i));
+        piece = halves[0];
+        rest = halves[1];
+      }
+      var q = pt((3 * (piece[1].x + piece[2].x) - piece[0].x - piece[3].x) / 4,
+                 (3 * (piece[1].y + piece[2].y) - piece[0].y - piece[3].y) / 4);
+      out.push({ p0: piece[0], q: q, p1: piece[3],
+                 bound: Math.sqrt(3) / 36 * thirdDifference(piece[0], piece[1], piece[2], piece[3]) });
+    }
+    return out;
+  }
+
   /** SVG path data for a glyph (font units, y flipped so it draws upright). */
   function glyphToPathData(glyph, ascender) {
     var flip = function (p) { return round2(p.x) + ' ' + round2(ascender - p.y); };
@@ -341,6 +383,7 @@
     flattenContour: flattenContour, contourLength: contourLength,
     contourBBox: contourBBox, glyphBBox: glyphBBox, signedArea: signedArea,
     pointInPolygon: pointInPolygon, contourDepths: contourDepths,
+    quadPoint: quadPoint, cubicToQuadratics: cubicToQuadratics,
     tAtLength: tAtLength, nearestOnSegment: nearestOnSegment,
     glyphToPathData: glyphToPathData
   };

@@ -86,7 +86,9 @@ Node; in-browser frame-rate profiling is not instrumented yet.
   guaranteed tolerance, arc length, exact bounding boxes (derivative roots),
   arc-length to t inversion, nearest point on a segment, contour parsing
   (lines, cubics, quadratic to cubic promotion, closed/open), signed area
-  (winding) and SVG path export
+  (winding), SVG path export, and cubic-to-quadratic conversion with a
+  proven error bound (sqrt(3)/36 times the third difference, cut into the
+  fewest equal-t pieces that meet the tolerance)
 - **Live preview** (`js/preview.js`): the glyph is drawn wherever its
   character appears in the sample text, and other letters fall back to a
   system serif so you can judge it in context. Options: stamp the glyph for
@@ -227,6 +229,9 @@ G.cubicPoint(p[0], p[1], p[2], p[3], 0.5);   // { x: 50, y: 75 }
 G.cubicBBox(p[0], p[1], p[2], p[3]);         // { minX: 0, minY: 0, maxX: 100, maxY: 75 }
 G.cubicLength(p[0], p[1], p[2], p[3]);       // about 200
 G.flattenCubic(p[0], p[1], p[2], p[3], 0.25); // polyline within 0.25 units
+G.cubicToQuadratics(p[0], p[1], p[2], p[3], 1);
+// 3 quadratics, controls (1.85, 50) (50, 83.33) (98.15, 50), each within
+// 0.356 units of the cubic (proven bound, compared at equal t)
 ```
 
 ## Project layout

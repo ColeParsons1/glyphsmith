@@ -162,6 +162,47 @@ test('nearestOnSegment projects onto the curve', function () {
   near(hit.t, 0.5, 1e-4); near(hit.point.y, 75, 1e-3); near(hit.distance, 15, 1e-3);
 });
 
+test('cubicToQuadratics stays within tolerance and uses few pieces', function () {
+  var seed = 7;
+  function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 * 1000; }
+  var worstRatio = 0;
+  for (var k = 0; k < 200; k++) {
+    var c = [P(rnd(), rnd()), P(rnd(), rnd()), P(rnd(), rnd()), P(rnd(), rnd())];
+    [4, 1, 0.25].forEach(function (tol) {
+      var quads = G.cubicToQuadratics(c[0], c[1], c[2], c[3], tol);
+      var n = quads.length;
+      assert.deepStrictEqual(quads[0].p0, c[0]);
+      assert.deepStrictEqual(quads[n - 1].p1, c[3]);
+      quads.forEach(function (q, i) {
+        if (i) assert.deepStrictEqual(q.p0, quads[i - 1].p1, 'contiguous');
+        assert.ok(q.bound <= tol * (1 + 1e-9), 'bound ' + q.bound);
+        // Compare at equal parameter: piece i covers t in [i/n, (i+1)/n].
+        for (var j = 0; j <= 16; j++) {
+          var u = j / 16;
+          var a = G.quadPoint(q.p0, q.q, q.p1, u);
+          var b = G.cubicPoint(c[0], c[1], c[2], c[3], (i + u) / n);
+          var d = G.dist(a, b);
+          assert.ok(d <= tol + 1e-6, 'deviation ' + d + ' > ' + tol);
+          worstRatio = Math.max(worstRatio, d / tol);
+        }
+      });
+      if (n > 1) {
+        // One fewer piece would break the guaranteed bound.
+        var whole = Math.sqrt(3) / 36 * Math.hypot(c[3].x - 3 * c[2].x + 3 * c[1].x - c[0].x,
+                                                   c[3].y - 3 * c[2].y + 3 * c[1].y - c[0].y);
+        assert.ok(whole / Math.pow(n - 1, 3) > tol, 'piece count is minimal for the bound');
+      }
+    });
+  }
+  assert.ok(worstRatio > 0.5, 'bound is reasonably tight (worst ' + worstRatio.toFixed(3) + ')');
+  // A quadratic written as a cubic converts to exactly one exact piece.
+  var a = P(0, 0), q = P(50, 100), b = P(100, 0);
+  var cub = [a, G.lerp(a, q, 2 / 3), G.lerp(b, q, 2 / 3), b];
+  var one = G.cubicToQuadratics(cub[0], cub[1], cub[2], cub[3], 0.01);
+  assert.strictEqual(one.length, 1);
+  near(one[0].q.x, 50, 1e-9); near(one[0].q.y, 100, 1e-9);
+});
+
 test('default "a": two contours, opposite winding, sensible bbox', function () {
   var glyph = S.defaultGlyph();
   assert.strictEqual(glyph.contours.length, 2);
