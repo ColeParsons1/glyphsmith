@@ -66,8 +66,9 @@
     var lineH = (doc.ascender - doc.descender) * k * 1.1;
     var penX = x;
     ctx.font = (size * 0.72) + 'px Georgia, "Times New Roman", serif';
-    for (var i = 0; i < text.length; i++) {
-      var ch = text[i];
+    var list = root.GlyphState.chars(text);
+    for (var i = 0; i < list.length; i++) {
+      var ch = list[i];
       var isGlyph = ch === glyph.unicode || (this.stampAll && ch.trim() !== '');
       var adv = ch === ' ' ? doc.unitsPerEm * 0.26 * k
         : (isGlyph ? glyph.advanceWidth * k : ctx.measureText(ch).width);

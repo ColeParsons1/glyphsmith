@@ -259,8 +259,16 @@
     return isFinite(v) ? v : null;
   }
 
+  /** Split text into characters by code point, so astral glyphs stay whole. */
+  function chars(text) { return Array.from(String(text == null ? '' : text)); }
+
+  /** First character (code point) of text, or '' when empty. */
+  function firstChar(text) { return chars(text)[0] || ''; }
+
   var GlyphState = {
     parseNumberField: parseNumberField,
+    chars: chars,
+    firstChar: firstChar,
     Store: Store,
     defaultDocument: defaultDocument,
     defaultGlyph: defaultGlyph,

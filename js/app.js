@@ -94,7 +94,7 @@
   bindNumber('pt-y', function () { var s = store.selection[0]; return s ? store.point(s).y : ''; },
     function (v) { var s = store.selection[0]; if (s) store.point(s).y = v; });
   $('glyph-char').addEventListener('change', function (e) {
-    var ch = e.target.value.slice(0, 1);
+    var ch = S.firstChar(e.target.value.trim());
     if (!ch) { e.target.value = store.doc.glyph.unicode; return; }
     store.checkpoint();
     store.doc.glyph.unicode = ch;

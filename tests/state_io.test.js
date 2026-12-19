@@ -158,5 +158,13 @@ test('parseNumberField treats blank input as no value, not zero', function () {
   assert.strictEqual(S.parseNumberField('0'), 0);
 });
 
+test('chars and firstChar keep astral characters whole', function () {
+  var bold = '\ud835\udc1a';                      // MATHEMATICAL BOLD SMALL A
+  assert.deepStrictEqual(S.chars('a' + bold + 'b'), ['a', bold, 'b']);
+  assert.strictEqual(S.firstChar(bold + 'x'), bold);
+  assert.strictEqual(S.firstChar(''), '');
+  assert.strictEqual(S.firstChar(null), '');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
