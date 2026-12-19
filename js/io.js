@@ -29,8 +29,10 @@
     var copy = JSON.parse(JSON.stringify(doc));
     var text = JSON.stringify(copy, null, 2);
     // Collapse {"x":..,"y":..,"type":..} objects onto one line.
-    return text.replace(/\{\s*"x": ([^,]+),\s*"y": ([^,]+),\s*"type": "(on|off)"\s*\}/g,
-      '{ "x": $1, "y": $2, "type": "$3" }') + '\n';
+    return text.replace(/\{\s*"x": ([^,]+),\s*"y": ([^,]+),\s*"type": "(on|off)"(,\s*"smooth": (true|false))?\s*\}/g,
+      function (_, x, y, type, sm, smv) {
+        return '{ "x": ' + x + ', "y": ' + y + ', "type": "' + type + '"' + (sm ? ', "smooth": ' + smv : '') + ' }';
+      }) + '\n';
   }
 
   /** Throws GlyphError describing the first problem found. */
@@ -65,6 +67,9 @@
         }
         if (p.type !== 'on' && p.type !== 'off') {
           throw new GlyphError('contour ' + ci + ' point ' + pi + ' type must be "on" or "off"');
+        }
+        if (p.smooth !== undefined && typeof p.smooth !== 'boolean') {
+          throw new GlyphError('contour ' + ci + ' point ' + pi + ' smooth must be true or false');
         }
         if (p.type === 'on') ons++;
       });

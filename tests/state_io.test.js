@@ -260,5 +260,43 @@ test('correctDirections orients outers clockwise and counters counter-clockwise'
   assert.deepStrictEqual(G.contourDepths(st.doc.glyph), [0, 1]);
 });
 
+test('toggleSmooth aligns handles and round-trips through the file format', function () {
+  var st = new S.Store();
+  // Counter point 6 is on(130,250) between handles (130,350) and (130,150):
+  // already collinear, so make it lopsided first.
+  st.doc.glyph.contours[1].points[5] = { x: 100, y: 330, type: 'off' };
+  st.selection = [{ c: 1, p: 6 }];
+  assert.strictEqual(st.toggleSmooth(), true);
+  var pts = st.doc.glyph.contours[1].points, p = pts[6], a = pts[5], b = pts[7];
+  assert.strictEqual(p.smooth, true);
+  var cross = (a.x - p.x) * (b.y - p.y) - (a.y - p.y) * (b.x - p.x);
+  var dot = (a.x - p.x) * (b.x - p.x) + (a.y - p.y) * (b.y - p.y);
+  assert.ok(Math.abs(cross) < 60, 'collinear (cross ' + cross + ')');
+  assert.ok(dot < 0, 'handles on opposite sides');
+  assert.ok(Math.abs(Math.hypot(b.x - p.x, b.y - p.y) - 100) < 0.02, 'lengths kept');
+  var text = IO.serialize(st.doc);
+  assert.ok(/\{ "x": 130, "y": 250, "type": "on", "smooth": true \}/.test(text));
+  assert.deepStrictEqual(IO.parse(text), st.doc);
+  assert.strictEqual(st.toggleSmooth(), false);
+  assert.strictEqual(st.doc.glyph.contours[1].points[6].smooth, undefined);
+  st.selection = [{ c: 1, p: 5 }];
+  assert.strictEqual(st.toggleSmooth(), null, 'off-curve points cannot be smooth');
+});
+
+test('a smooth point next to a line lines its handle up with the line', function () {
+  var c = { closed: false, points: [
+    { x: 0, y: 0, type: 'on' }, { x: 100, y: 0, type: 'on', smooth: true },
+    { x: 150, y: 40, type: 'off' }, { x: 200, y: 100, type: 'off' }, { x: 200, y: 200, type: 'on' }] };
+  S.alignSmooth(c, 1);
+  assert.strictEqual(c.points[2].y, 0);
+  assert.ok(Math.abs(c.points[2].x - (100 + Math.hypot(50, 40))) < 0.01);
+});
+
+test('validate rejects a non-boolean smooth flag', function () {
+  var doc = S.defaultDocument();
+  doc.glyph.contours[0].points[0].smooth = 'yes';
+  assert.throws(function () { IO.validate(doc); }, /smooth must be true or false/);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);

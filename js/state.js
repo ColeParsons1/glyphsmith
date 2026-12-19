@@ -386,7 +386,74 @@
     return this.reverseContours(wrong);
   };
 
+  /** Index of the neighbour of point i in direction dir (+1/-1), or -1. */
+  function neighbour(contour, i, dir) {
+    var n = contour.points.length, j = i + dir;
+    if (contour.closed !== false) j = (j + n) % n;
+    return (j >= 0 && j < n && j !== i) ? j : -1;
+  }
+
+  /**
+   * Make the handles around smooth on-curve point i collinear. With two
+   * handles each keeps its length and both turn to the average direction;
+   * with one handle next to a straight segment, the handle lines up with
+   * that segment so the join is tangent-continuous.
+   */
+  function alignSmooth(contour, i) {
+    var pts = contour.points, p = pts[i];
+    var a = neighbour(contour, i, -1), b = neighbour(contour, i, 1);
+    if (a < 0 || b < 0) return;
+    var A = pts[a], B = pts[b];
+    var ua = unit(A.x - p.x, A.y - p.y), ub = unit(B.x - p.x, B.y - p.y);
+    if (!ua || !ub) return;
+    var dir;
+    if (A.type === 'off' && B.type === 'off') {
+      dir = unit(ub.x - ua.x, ub.y - ua.y) || ub;      // points from A's side to B's side
+    } else if (A.type === 'off') {
+      dir = ub;                                       // follow the line towards B
+    } else if (B.type === 'off') {
+      dir = unit(-ua.x, -ua.y);                       // continue the line from A
+    } else return;
+    if (A.type === 'off') setAlong(A, p, dir, -1);
+    if (B.type === 'off') setAlong(B, p, dir, 1);
+  }
+
+  function unit(x, y) {
+    var l = Math.hypot(x, y);
+    return l < 1e-9 ? null : { x: x / l, y: y / l };
+  }
+
+  function setAlong(h, p, dir, sign) {
+    var len = Math.hypot(h.x - p.x, h.y - p.y);
+    h.x = round2(p.x + sign * dir.x * len);
+    h.y = round2(p.y + sign * dir.y * len);
+  }
+
+  /**
+   * Toggle the smooth flag on the selected on-curve points. If any of them
+   * is a corner, all become smooth (and their handles are aligned);
+   * otherwise all become corners. Returns the new state or null if no
+   * on-curve point is selected.
+   */
+  Store.prototype.toggleSmooth = function () {
+    var self = this;
+    var refs = this.selection.filter(function (r) { return self.point(r).type === 'on'; });
+    if (!refs.length) return null;
+    var makeSmooth = refs.some(function (r) { return !self.point(r).smooth; });
+    this.checkpoint();
+    refs.forEach(function (r) {
+      var p = self.point(r);
+      if (makeSmooth) {
+        p.smooth = true;
+        alignSmooth(self.doc.glyph.contours[r.c], r.p);
+      } else delete p.smooth;
+    });
+    this.emit('smooth');
+    return makeSmooth;
+  };
+
   var GlyphState = {
+    alignSmooth: alignSmooth,
     reversedPoints: reversedPoints,
     parseNumberField: parseNumberField,
     chars: chars,

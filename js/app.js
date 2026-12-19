@@ -30,6 +30,10 @@
   $('btn-undo').onclick = function () { store.undo(); };
   $('btn-redo').onclick = function () { store.redo(); };
   $('btn-delete').onclick = function () { if (store.deleteSelection()) editor.drawing = null; };
+  $('btn-smooth').onclick = function () {
+    var r = store.toggleSmooth();
+    flash(r === null ? 'Select an on-curve point first' : (r ? 'Smooth point' : 'Corner point'));
+  };
   $('btn-reverse').onclick = function () {
     var sel = store.selectedContours();
     var n = store.reverseContours(sel.length ? sel : null);

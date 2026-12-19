@@ -363,6 +363,7 @@
       store.emit('nudge');
       return;
     }
+    if (k === 's' || k === 'S') { store.toggleSmooth(); return; }
     if (k === 'v' || k === 'V') this.setTool('select');
     else if (k === 'p' || k === 'P') this.setTool('add');
     else if (k === 'h' || k === 'H') this.setTool('pan');
@@ -469,7 +470,9 @@
         ctx.strokeStyle = COLORS.bg;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        if (p.type === 'on') {
+        if (p.type === 'on' && p.smooth) {
+          ctx.arc(s.x, s.y, pi === 0 ? 5.5 : 4.5, 0, Math.PI * 2);   // smooth: round
+        } else if (p.type === 'on') {
           var r = pi === 0 ? 5 : 4;  // first point of each contour is larger
           ctx.rect(s.x - r, s.y - r, r * 2, r * 2);
         } else {

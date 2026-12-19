@@ -79,6 +79,7 @@ kbd {
 .legend .sq { background: #fff; }
 .legend .sq.sel { background: var(--warm); }
 .legend .dot { background: var(--accent); border-radius: 50%; }
+.legend .dot.smooth { background: #fff; width: 10px; height: 10px; }
 .legend .hint { margin-left: auto; }
 
 .side {

@@ -63,6 +63,11 @@ Node; in-browser frame-rate profiling is not instrumented yet.
     space to draw a new contour, then click its first point (or press Esc) to
     close it
   - Double-click a segment to switch it between a straight line and a curve
+  - **Smooth** (S) marks the selected on-curve points as smooth (drawn as
+    round dots) and swings their handles onto one line, keeping each
+    handle's length; pressing it again makes them corners. Next to a
+    straight segment the handle lines up with the line. Saved as
+    `"smooth": true` on the point
   - Delete/Backspace removes points along with their handles; a contour left
     with fewer than two on-curve points is removed
   - **Reverse** flips the direction of the selected contours (all of them
