@@ -97,16 +97,23 @@
     return polylineLength(flattenCubic(p0, p1, p2, p3, tolerance || 0.01));
   }
 
-  /** Roots in (0, 1) of a*t^2 + b*t + c = 0 (handles the linear case). */
+  /**
+   * Roots in (0, 1) of a*t^2 + b*t + c = 0 (handles the linear case).
+   * Uses the cancellation-free form q = -(b + sign(b) sqrt(disc)) / 2,
+   * roots q/a and c/q, so near-linear derivatives (tiny a) stay exact.
+   */
   function unitQuadraticRoots(a, b, c) {
     var roots = [];
-    if (Math.abs(a) < 1e-12) {
-      if (Math.abs(b) > 1e-12) roots.push(-c / b);
+    var scale = Math.max(Math.abs(a), Math.abs(b), Math.abs(c));
+    if (scale === 0) return roots;
+    if (Math.abs(a) <= scale * 1e-15) {
+      if (Math.abs(b) > scale * 1e-15) roots.push(-c / b);
     } else {
       var disc = b * b - 4 * a * c;
       if (disc >= 0) {
-        var sq = Math.sqrt(disc);
-        roots.push((-b + sq) / (2 * a), (-b - sq) / (2 * a));
+        var q = -0.5 * (b + (b < 0 ? -1 : 1) * Math.sqrt(disc));
+        roots.push(q / a);
+        if (q !== 0) roots.push(c / q);
       }
     }
     return roots.filter(function (t) { return t > 0 && t < 1; });

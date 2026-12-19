@@ -117,6 +117,18 @@ test('cubicBBox finds interior extrema exactly', function () {
   assert.ok(box.maxX > 100 && box.minX < 0, 'overshoots both ends');
 });
 
+test('cubicBBox stays exact when the derivative is nearly linear', function () {
+  // a = -y0 + 3y1 - 3y2 + y3 is tiny here, which made the textbook
+  // quadratic formula lose ~0.16 units to cancellation.
+  [1e-6, 1e-8, 1e-10, 1e-11, 3e-12, 1e-13, 0].forEach(function (e) {
+    var box = G.cubicBBox(P(0, 0), P(1, 1000), P(2, 1000), P(3, e));
+    near(box.maxY, 750, 1e-6, 'eps ' + e);
+  });
+  // Exactly-degenerate cubic still finds the single extremum.
+  var flat = G.cubicBBox(P(0, 0), P(0, 0), P(0, 0), P(0, 0));
+  assert.deepStrictEqual(flat, { minX: 0, minY: 0, maxX: 0, maxY: 0 });
+});
+
 test('contourSegments: lines, cubics, quadratic promotion, closing segment', function () {
   var c = { closed: true, points: [
     { x: 0, y: 0, type: 'on' }, { x: 100, y: 0, type: 'on' },
