@@ -79,6 +79,9 @@ Node; in-browser frame-rate profiling is not instrumented yet.
   - Undo/redo (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z or Ctrl+Y) of up to 200 steps
   - Pan (H tool, Space-drag, or middle/right-drag) and zoom around the cursor
     with the mouse wheel; **Fit** (F) frames the em box
+  - Touch and stylus: the editor uses pointer events, so a pen or finger
+    selects and drags like the mouse (with a doubled hit radius for
+    fingers), and two fingers pinch-zoom and pan
   - Metric lines (ascender, cap height, x-height, baseline, descender), the
     advance-width box and a unit grid
 - **Geometry** (`js/geometry.js`): cubic point-at-t, derivative and unit
@@ -300,7 +303,6 @@ sits on it:
 - Component glyphs and anchors for diacritics
 - Pen-tool handle dragging while drawing new contours (currently new
   contours start as straight segments and are curved with a double-click)
-- Touch and stylus support
 
 ## License
 

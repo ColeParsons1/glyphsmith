@@ -94,9 +94,12 @@
 
   /* ---------- hit testing ---------- */
 
+  /** Fingers are imprecise: touch input gets a larger hit radius. */
+  Editor.prototype.hitRadius = function () { return this.lastPointerType === 'touch' ? HIT_PX * 2 : HIT_PX; };
+
   Editor.prototype.hitPoint = function (sx, sy) {
     var cs = this.store.doc.glyph.contours;
-    var best = null, bestD = HIT_PX;
+    var best = null, bestD = this.hitRadius();
     for (var c = 0; c < cs.length; c++) {
       for (var p = 0; p < cs[c].points.length; p++) {
         var s = this.toScreen(cs[c].points[p]);
@@ -118,7 +121,7 @@
       for (var i = 0; i < segs.length; i++) {
         var hit = G.nearestOnSegment(segs[i], q);
         var px = hit.distance * this.store.view.scale;
-        if (px < HIT_PX && (!best || px < best.px)) best = { c: c, seg: segs[i], hit: hit, px: px };
+        if (px < this.hitRadius() && (!best || px < best.px)) best = { c: c, seg: segs[i], hit: hit, px: px };
       }
     }
     return best;
@@ -187,9 +190,33 @@
 
   Editor.prototype.bind = function () {
     var self = this, cv = this.canvas;
-    cv.addEventListener('mousedown', function (e) { self.onDown(e); });
-    root.addEventListener('mousemove', function (e) { self.onMove(e); });
-    root.addEventListener('mouseup', function (e) { self.onUp(e); });
+    // Pointer events cover mouse, pen and touch. Two touch pointers pinch-
+    // zoom and pan; a single pointer edits exactly like the mouse.
+    this.pointers = {};
+    cv.addEventListener('pointerdown', function (e) {
+      self.lastPointerType = e.pointerType;
+      self.pointers[e.pointerId] = self.eventPos(e);
+      if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ } }
+      if (Object.keys(self.pointers).length === 2) { self.startPinch(); return; }
+      if (self.drag && self.drag.kind === 'pinch') return;
+      self.onDown(e);
+    });
+    root.addEventListener('pointermove', function (e) {
+      if (self.pointers[e.pointerId]) self.pointers[e.pointerId] = self.eventPos(e);
+      if (self.drag && self.drag.kind === 'pinch') { self.movePinch(); return; }
+      self.onMove(e);
+    });
+    var up = function (e) {
+      var wasPointer = !!self.pointers[e.pointerId];
+      delete self.pointers[e.pointerId];
+      if (self.drag && self.drag.kind === 'pinch') {
+        if (!Object.keys(self.pointers).length) self.drag = null;
+        return;
+      }
+      if (wasPointer || self.drag) self.onUp(e);
+    };
+    root.addEventListener('pointerup', up);
+    root.addEventListener('pointercancel', up);
     cv.addEventListener('dblclick', function (e) { self.onDoubleClick(e); });
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     cv.addEventListener('wheel', function (e) {
@@ -200,6 +227,33 @@
     root.addEventListener('keydown', function (e) { self.onKey(e, true); });
     root.addEventListener('keyup', function (e) { self.onKey(e, false); });
     root.addEventListener('resize', function () { self.resize(); });
+  };
+
+  /** Two-finger gesture: abandon any single-pointer drag and pinch instead. */
+  Editor.prototype.startPinch = function () {
+    if (this.drag && this.drag.kind === 'points') {
+      // The first finger started moving points; put them back and drop the undo step.
+      var store = this.store;
+      this.drag.orig.forEach(function (o) { var p = store.point(o.ref); p.x = o.x; p.y = o.y; });
+      store.discardCheckpointIfUnchanged();
+    }
+    var ids = Object.keys(this.pointers), a = this.pointers[ids[0]], b = this.pointers[ids[1]];
+    this.drag = { kind: 'pinch', dist: Math.hypot(b.x - a.x, b.y - a.y) || 1,
+                  mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    this.render();
+  };
+
+  Editor.prototype.movePinch = function () {
+    var ids = Object.keys(this.pointers);
+    if (ids.length < 2) return;
+    var a = this.pointers[ids[0]], b = this.pointers[ids[1]], d = this.drag;
+    var dist = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    var mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    this.store.view.ox += mid.x - d.mid.x;
+    this.store.view.oy += mid.y - d.mid.y;
+    this.zoomAt(mid.x, mid.y, dist / d.dist);
+    d.dist = dist;
+    d.mid = mid;
   };
 
   Editor.prototype.onDown = function (e) {
