@@ -380,5 +380,25 @@ test('flip mirrors the glyph, keeps winding correct and undoes cleanly', functio
   assert.deepStrictEqual([p[5].y, p[6].y, p[7].y], [150, 250, 350]);
 });
 
+test('copy and paste duplicate whole contours with a growing offset', function () {
+  var st = new S.Store();
+  st.selection = [{ c: 1, p: 3 }];
+  assert.strictEqual(st.copySelection(), 1);
+  assert.strictEqual(st.paste(), 1);
+  assert.strictEqual(st.paste(), 1);
+  var cs = st.doc.glyph.contours;
+  assert.strictEqual(cs.length, 4);
+  assert.deepStrictEqual(cs[2].points[0], { x: 420, y: 370, type: 'on' });
+  assert.deepStrictEqual(cs[3].points[0], { x: 440, y: 350, type: 'on' });
+  assert.strictEqual(st.selection.length, cs[3].points.length);
+  assert.ok(st.selection.every(function (r) { return r.c === 3; }));
+  IO.validate(st.doc);
+  st.undo(); st.undo();
+  assert.deepStrictEqual(st.doc, S.defaultDocument());
+  st.selection = [];
+  assert.strictEqual(st.copySelection(), 0, 'empty selection leaves the clipboard alone');
+  assert.strictEqual(st.paste(), 1);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);

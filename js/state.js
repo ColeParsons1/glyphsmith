@@ -532,6 +532,39 @@
     return true;
   };
 
+  /**
+   * Copy the contours touched by the selection to the store's clipboard
+   * (whole contours, so pasted outlines are always valid). Returns the
+   * number of contours copied.
+   */
+  Store.prototype.copySelection = function () {
+    var cs = this.doc.glyph.contours;
+    var picked = this.selectedContours().map(function (i) { return clone(cs[i]); });
+    if (picked.length) { this.clipboard = picked; this.pasteCount = 0; }
+    return picked.length;
+  };
+
+  /**
+   * Paste the clipboard as new contours, each paste offset a further
+   * 20 units right and down, and select the pasted points.
+   */
+  Store.prototype.paste = function () {
+    if (!this.clipboard || !this.clipboard.length) return 0;
+    this.pasteCount = (this.pasteCount || 0) + 1;
+    var off = 20 * this.pasteCount;
+    var cs = this.doc.glyph.contours, sel = [];
+    this.checkpoint();
+    this.clipboard.forEach(function (c) {
+      var copy = clone(c);
+      copy.points.forEach(function (p) { p.x = round2(p.x + off); p.y = round2(p.y - off); });
+      cs.push(copy);
+      copy.points.forEach(function (_, pi) { sel.push({ c: cs.length - 1, p: pi }); });
+    });
+    this.selection = sel;
+    this.emit('paste');
+    return this.clipboard.length;
+  };
+
   var GlyphState = {
     alignSmooth: alignSmooth,
     reversedPoints: reversedPoints,

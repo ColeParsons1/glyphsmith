@@ -56,6 +56,9 @@ Node; in-browser frame-rate profiling is not instrumented yet.
 - **Outline editing** (`js/editor.js`)
   - On-curve points (squares) and off-curve handles (circles) with handle lines
   - Click, shift-click and marquee selection; Cmd/Ctrl+A selects everything
+  - Cmd/Ctrl+C, X and V copy, cut and paste the contours touched by the
+    selection (each paste lands a further 20 units right and down);
+    Cmd/Ctrl+D duplicates them in one step
   - Drag to move. Dragging an on-curve point carries its handles along.
     Snap to whole font units (toggle **Snap**).
   - **Add** tool: click a segment to split it at that spot (cubics are split

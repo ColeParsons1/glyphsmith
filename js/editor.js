@@ -397,6 +397,26 @@
       store.select(all, false);
       return;
     }
+    if (mod && (k === 'c' || k === 'C')) { store.copySelection(); return; }
+    if (mod && (k === 'x' || k === 'X')) {
+      e.preventDefault();
+      var picked = store.selectedContours();
+      if (store.copySelection()) {
+        store.selection = [];
+        picked.forEach(function (ci) {
+          store.doc.glyph.contours[ci].points.forEach(function (_, pi) { store.selection.push({ c: ci, p: pi }); });
+        });
+        store.deleteSelection();
+        this.drawing = null;
+      }
+      return;
+    }
+    if (mod && (k === 'v' || k === 'V')) { e.preventDefault(); store.paste(); return; }
+    if (mod && (k === 'd' || k === 'D')) {
+      e.preventDefault();
+      if (store.copySelection()) store.paste();
+      return;
+    }
     if (mod) return;
     if (k === 'Delete' || k === 'Backspace') {
       e.preventDefault();
