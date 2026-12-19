@@ -9,6 +9,8 @@
   'use strict';
 
   var HISTORY_LIMIT = 200;
+  var G = (typeof module !== 'undefined' && module.exports)
+    ? require('./geometry.js') : root.Geometry;
 
   function on(x, y) { return { x: x, y: y, type: 'on' }; }
   function off(x, y) { return { x: x, y: y, type: 'off' }; }
@@ -264,6 +266,73 @@
 
   /** First character (code point) of text, or '' when empty. */
   function firstChar(text) { return chars(text)[0] || ''; }
+
+  function round2(v) { return Math.round(v * 100) / 100; }
+
+  /**
+   * Replace the off-curve points strictly inside segment `seg` of contour
+   * `c` with `newPts`. Segments that wrap past the end of a closed contour
+   * are handled without rotating the point list, so the contour keeps its
+   * first on-curve point (and its start marker) where it was. Returns the
+   * index of the first inserted point.
+   */
+  Store.prototype.replaceSegmentInterior = function (c, seg, newPts) {
+    var contour = this.doc.glyph.contours[c];
+    var pts = contour.points;
+    if (seg.to > seg.from) {
+      Array.prototype.splice.apply(pts, [seg.from + 1, seg.to - seg.from - 1].concat(newPts));
+      return seg.from + 1;
+    }
+    // Wrapping segment: interior is (from, n) plus [0, to). Points [0, to)
+    // are leading handles of the closing segment, so dropping them only
+    // shifts indices; the first on-curve point stays first.
+    contour.points = pts.slice(seg.to, seg.from + 1).concat(newPts);
+    return seg.from - seg.to + 1;
+  };
+
+  /**
+   * Insert an on-curve point on a segment at parameter t. Cubics are split
+   * exactly with de Casteljau, so the outline does not change shape.
+   * Selects the new on-curve point.
+   */
+  Store.prototype.splitSegment = function (c, seg, t) {
+    this.checkpoint();
+    var newPts, sel;
+    if (seg.type === 'line') {
+      var m = G.segmentPoint(seg, t);
+      newPts = [{ x: round2(m.x), y: round2(m.y), type: 'on' }];
+      sel = 0;
+    } else {
+      var p = seg.pts;
+      var halves = G.cubicSplit(p[0], p[1], p[2], p[3], t);
+      newPts = [halves[0][1], halves[0][2], halves[0][3], halves[1][1], halves[1][2]].map(function (q, i) {
+        return { x: round2(q.x), y: round2(q.y), type: i === 2 ? 'on' : 'off' };
+      });
+      sel = 2;
+    }
+    var at = this.replaceSegmentInterior(c, seg, newPts);
+    this.selection = [{ c: c, p: at + sel }];
+    this.emit('insert');
+  };
+
+  /** Toggle a segment between a straight line and a cubic curve. */
+  Store.prototype.toggleSegment = function (c, seg) {
+    this.checkpoint();
+    var a = seg.pts[0], b = seg.pts[seg.pts.length - 1];
+    var replacement = [];
+    if (seg.type === 'line') {
+      var h1 = G.lerp(a, b, 1 / 3), h2 = G.lerp(a, b, 2 / 3);
+      // Bow the new curve slightly so the handles are visible and grabbable.
+      var nx = -(b.y - a.y) * 0.12, ny = (b.x - a.x) * 0.12;
+      replacement = [
+        { x: round2(h1.x + nx), y: round2(h1.y + ny), type: 'off' },
+        { x: round2(h2.x + nx), y: round2(h2.y + ny), type: 'off' }
+      ];
+    }
+    this.replaceSegmentInterior(c, seg, replacement);
+    this.selection = [];
+    this.emit('convert');
+  };
 
   var GlyphState = {
     parseNumberField: parseNumberField,

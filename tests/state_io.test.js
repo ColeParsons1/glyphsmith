@@ -166,5 +166,78 @@ test('chars and firstChar keep astral characters whole', function () {
   assert.strictEqual(S.firstChar(null), '');
 });
 
+var G = require('../js/geometry.js');
+
+function sampleOutline(contour) {
+  var out = [];
+  G.contourSegments(contour).forEach(function (seg) {
+    for (var i = 0; i <= 20; i++) out.push(G.segmentPoint(seg, i / 20));
+  });
+  return out;
+}
+function maxDeviation(samples, contour) {
+  var segs = G.contourSegments(contour), worst = 0;
+  samples.forEach(function (q) {
+    var best = Infinity;
+    segs.forEach(function (s) { best = Math.min(best, G.nearestOnSegment(s, q).distance); });
+    worst = Math.max(worst, best);
+  });
+  return worst;
+}
+
+test('splitSegment keeps the outline and selects the new on-curve point', function () {
+  var st = new S.Store();
+  var before = sampleOutline(st.doc.glyph.contours[1]);
+  var seg = G.contourSegments(st.doc.glyph.contours[1])[1];   // cubic (260,430)->(130,250)
+  st.splitSegment(1, seg, 0.4);
+  var c = st.doc.glyph.contours[1];
+  assert.strictEqual(c.points.length, 16);
+  assert.strictEqual(st.point(st.selection[0]).type, 'on');
+  assert.ok(maxDeviation(before, c) < 0.05, 'shape unchanged');
+  IO.validate(st.doc);
+});
+
+test('splitting the closing segment keeps the contour start point', function () {
+  var st = new S.Store();
+  var c0 = st.doc.glyph.contours[0];
+  var segs = G.contourSegments(c0);
+  var closing = segs[segs.length - 1];                       // line (400,500) -> (470,500)
+  assert.ok(closing.from > closing.to);
+  st.splitSegment(0, closing, 0.5);
+  var pts = st.doc.glyph.contours[0].points;
+  assert.deepStrictEqual(pts[0], { x: 470, y: 500, type: 'on' }, 'start point unchanged');
+  assert.deepStrictEqual(pts[pts.length - 1], { x: 435, y: 500, type: 'on' });
+  assert.deepStrictEqual(st.selection, [{ c: 0, p: pts.length - 1 }]);
+
+  // Closing cubic whose leading handles sit at the front of the array.
+  var doc = S.defaultDocument();
+  doc.glyph.contours = [{ closed: true, points: [
+    { x: 0, y: 100, type: 'off' }, { x: 100, y: 100, type: 'off' },
+    { x: 100, y: 0, type: 'on' }, { x: 0, y: 0, type: 'on' }] }];
+  st = new S.Store(doc);
+  var before = sampleOutline(st.doc.glyph.contours[0]);
+  var wrap = G.contourSegments(st.doc.glyph.contours[0])[1];
+  assert.deepStrictEqual([wrap.from, wrap.to], [3, 2]);
+  st.splitSegment(0, wrap, 0.5);
+  var out = st.doc.glyph.contours[0].points;
+  assert.deepStrictEqual(out[0], { x: 100, y: 0, type: 'on' });
+  assert.ok(maxDeviation(before, st.doc.glyph.contours[0]) < 0.05);
+  assert.strictEqual(st.point(st.selection[0]).type, 'on');
+});
+
+test('toggleSegment turns lines into curves and back', function () {
+  var st = new S.Store();
+  var n = st.doc.glyph.contours[0].points.length;
+  var segs = G.contourSegments(st.doc.glyph.contours[0]);
+  st.toggleSegment(0, segs[segs.length - 1]);              // closing line -> curve
+  var c = st.doc.glyph.contours[0];
+  assert.strictEqual(c.points.length, n + 2);
+  assert.deepStrictEqual(c.points[0], { x: 470, y: 500, type: 'on' });
+  segs = G.contourSegments(c);
+  assert.strictEqual(segs[segs.length - 1].type, 'cubic');
+  st.toggleSegment(0, segs[segs.length - 1]);              // and back
+  assert.deepStrictEqual(st.doc, S.defaultDocument());
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);

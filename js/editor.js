@@ -126,62 +126,11 @@
 
   /* ---------- editing operations ---------- */
 
-  /** Rotate a closed contour so the segment starts at index 0; returns new indices. */
-  function rotateForSegment(contour, seg) {
-    var n = contour.points.length;
-    if (seg.to > seg.from || contour.closed === false) return { from: seg.from, to: seg.to };
-    contour.points = contour.points.slice(seg.from).concat(contour.points.slice(0, seg.from));
-    return { from: 0, to: (seg.to - seg.from + n) % n || n };
-  }
-
-  /** Insert an on-curve point on a segment at parameter t (cubics split exactly). */
-  Editor.prototype.insertOnSegment = function (c, seg, t) {
-    var store = this.store;
-    store.checkpoint();
-    var contour = store.doc.glyph.contours[c];
-    var idx = rotateForSegment(contour, seg);
-    var newPts, sel;
-    if (seg.type === 'line') {
-      var m = G.segmentPoint(seg, t);
-      newPts = [{ x: round(m.x), y: round(m.y), type: 'on' }];
-      sel = 0;
-    } else {
-      var p = seg.pts;
-      var halves = G.cubicSplit(p[0], p[1], p[2], p[3], t);
-      newPts = [halves[0][1], halves[0][2], halves[0][3], halves[1][1], halves[1][2]].map(function (q, i) {
-        return { x: round(q.x), y: round(q.y), type: i === 2 ? 'on' : 'off' };
-      });
-      sel = 2;
-    }
-    var removeCount = idx.to - idx.from - 1;
-    var args = [idx.from + 1, removeCount].concat(newPts);
-    Array.prototype.splice.apply(contour.points, args);
-    store.selection = [{ c: c, p: idx.from + 1 + sel }];
-    store.emit('insert');
-  };
+  /** Insert an on-curve point on a segment at parameter t (see Store.splitSegment). */
+  Editor.prototype.insertOnSegment = function (c, seg, t) { this.store.splitSegment(c, seg, t); };
 
   /** Toggle a segment between a straight line and a cubic curve. */
-  Editor.prototype.toggleSegment = function (c, seg) {
-    var store = this.store;
-    store.checkpoint();
-    var contour = store.doc.glyph.contours[c];
-    var idx = rotateForSegment(contour, seg);
-    var a = seg.pts[0], b = seg.pts[seg.pts.length - 1];
-    var replacement = [];
-    if (seg.type === 'line') {
-      var h1 = G.lerp(a, b, 1 / 3), h2 = G.lerp(a, b, 2 / 3);
-      // Bow the new curve slightly so the handles are visible and grabbable.
-      var nx = -(b.y - a.y) * 0.12, ny = (b.x - a.x) * 0.12;
-      replacement = [
-        { x: round(h1.x + nx), y: round(h1.y + ny), type: 'off' },
-        { x: round(h2.x + nx), y: round(h2.y + ny), type: 'off' }
-      ];
-    }
-    var args = [idx.from + 1, idx.to - idx.from - 1].concat(replacement);
-    Array.prototype.splice.apply(contour.points, args);
-    store.selection = [];
-    store.emit('convert');
-  };
+  Editor.prototype.toggleSegment = function (c, seg) { this.store.toggleSegment(c, seg); };
 
   /** Add tool click on empty canvas: extend or close the contour being drawn. */
   Editor.prototype.addFreePoint = function (fp, hitRef) {
