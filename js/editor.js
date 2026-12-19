@@ -413,9 +413,7 @@
     if (arrows[k] && store.selection.length) {
       e.preventDefault();
       var step = e.shiftKey ? 10 : 1;
-      store.checkpoint();
-      store.moveSelection(arrows[k][0] * step, arrows[k][1] * step);
-      store.emit('nudge');
+      store.nudge(arrows[k][0] * step, arrows[k][1] * step);
       return;
     }
     if (k === 's' || k === 'S') { store.toggleSmooth(); return; }

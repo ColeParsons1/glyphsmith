@@ -75,7 +75,8 @@ Node; in-browser frame-rate profiling is not instrumented yet.
     when nothing is selected); **Fix directions** finds each contour's
     nesting depth and makes outer contours clockwise and counters
     counter-clockwise, the orientation non-zero filling and TrueType expect
-  - Arrow keys nudge by 1 unit (Shift: 10)
+  - Arrow keys nudge by 1 unit (Shift: 10); a run of nudges on the same
+    selection is a single undo step
   - Undo/redo (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z or Ctrl+Y) of up to 200 steps
   - Pan (H tool, Space-drag, or middle/right-drag) and zoom around the cursor
     with the mouse wheel; **Fit** (F) frames the em box

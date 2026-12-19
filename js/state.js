@@ -99,6 +99,7 @@
 
   /** Record the current document before a mutation (call once per action). */
   Store.prototype.checkpoint = function () {
+    this.nudgeKey = null;
     this.undoStack.push(JSON.stringify(this.doc));
     if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
     this.redoStack = [];
@@ -115,6 +116,7 @@
 
   Store.prototype.undo = function () {
     if (!this.canUndo()) return false;
+    this.nudgeKey = null;
     this.redoStack.push(JSON.stringify(this.doc));
     this.doc = JSON.parse(this.undoStack.pop());
     this.selection = this.validSelection();
@@ -124,6 +126,7 @@
 
   Store.prototype.redo = function () {
     if (!this.canRedo()) return false;
+    this.nudgeKey = null;
     this.undoStack.push(JSON.stringify(this.doc));
     this.doc = JSON.parse(this.redoStack.pop());
     this.selection = this.validSelection();
@@ -195,6 +198,23 @@
       p.y = Math.round((p.y + dy) * 100) / 100;
     });
     this.enforceSmooth(set);
+  };
+
+  /**
+   * Arrow-key nudge. A run of nudges on the same selection is one undo
+   * step, so holding an arrow key doesn't flood the 200-step history.
+   */
+  Store.prototype.nudge = function (dx, dy) {
+    if (!this.selection.length) return false;
+    var key = JSON.stringify(this.selection) + '@' + this.undoStack.length;
+    if (this.nudgeKey !== key) {
+      this.checkpoint();
+      key = JSON.stringify(this.selection) + '@' + this.undoStack.length;
+    }
+    this.moveSelection(dx, dy);
+    this.nudgeKey = key;
+    this.emit('nudge');
+    return true;
   };
 
   /**

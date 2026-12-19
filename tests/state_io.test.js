@@ -339,5 +339,23 @@ test('parseSVGPath handles relative, shorthand and quadratic commands', function
   assert.throws(function () { IO.svgPathData('<svg></svg>'); }, /no <path/);
 });
 
+test('a run of nudges is a single undo step', function () {
+  var st = new S.Store();
+  st.selection = [{ c: 1, p: 3 }];
+  for (var i = 0; i < 30; i++) st.nudge(1, 0);
+  assert.strictEqual(st.point({ c: 1, p: 3 }).x, 290);
+  assert.strictEqual(st.undoStack.length, 1);
+  st.selection = [{ c: 1, p: 6 }];
+  st.nudge(0, 10);
+  assert.strictEqual(st.undoStack.length, 2, 'new selection starts a new step');
+  st.undo();
+  st.nudge(0, 10);
+  assert.strictEqual(st.undoStack.length, 2, 'nudging after undo records a fresh step');
+  st.undo(); st.undo();
+  assert.deepStrictEqual(st.doc, S.defaultDocument());
+  st.selection = [];
+  assert.strictEqual(st.nudge(1, 1), false);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
