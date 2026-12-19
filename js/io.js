@@ -41,9 +41,19 @@
     ['unitsPerEm', 'ascender', 'descender', 'xHeight'].forEach(function (k) {
       if (!isNum(doc[k])) throw new GlyphError(k + ' must be a number');
     });
+    if (doc.capHeight !== undefined && !isNum(doc.capHeight)) throw new GlyphError('capHeight must be a number');
+    if (doc.unitsPerEm < 16 || doc.unitsPerEm > 16384) {
+      throw new GlyphError('unitsPerEm must be between 16 and 16384 (got ' + doc.unitsPerEm + ')');
+    }
+    if (doc.ascender <= doc.descender) {
+      throw new GlyphError('ascender (' + doc.ascender + ') must be above descender (' + doc.descender + ')');
+    }
     var g = doc.glyph;
     if (!g || typeof g !== 'object') throw new GlyphError('glyph missing');
     if (typeof g.name !== 'string' || !g.name) throw new GlyphError('glyph.name must be a non-empty string');
+    if (g.unicode !== undefined && (typeof g.unicode !== 'string' || Array.from(g.unicode).length !== 1)) {
+      throw new GlyphError('glyph.unicode must be a single character');
+    }
     if (!isNum(g.advanceWidth) || g.advanceWidth < 0) throw new GlyphError('glyph.advanceWidth must be >= 0');
     if (!Array.isArray(g.contours)) throw new GlyphError('glyph.contours must be an array');
     g.contours.forEach(function (c, ci) {

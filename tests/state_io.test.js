@@ -44,6 +44,23 @@ test('parse reports malformed contours as GlyphError, not TypeError', function (
     function (e) { return e instanceof IO.GlyphError; });
 });
 
+test('validate rejects impossible metrics and multi-character unicode', function () {
+  function bad(mut, re) {
+    var doc = S.defaultDocument();
+    mut(doc);
+    assert.throws(function () { IO.parse(JSON.stringify(doc)); }, re);
+  }
+  bad(function (d) { d.unitsPerEm = 0; }, /unitsPerEm must be between/);
+  bad(function (d) { d.ascender = -300; }, /ascender \(-300\) must be above descender/);
+  bad(function (d) { d.capHeight = 'tall'; }, /capHeight must be a number/);
+  bad(function (d) { d.glyph.unicode = 'ab'; }, /single character/);
+  bad(function (d) { d.glyph.unicode = 7; }, /single character/);
+  // An astral character is one character even though it is two UTF-16 units.
+  var doc = S.defaultDocument();
+  doc.glyph.unicode = '\ud835\udc1a';
+  assert.ok(IO.validate(doc));
+});
+
 test('parse fills optional fields', function () {
   var doc = S.defaultDocument();
   delete doc.capHeight;
