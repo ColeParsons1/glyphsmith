@@ -238,6 +238,38 @@
     return a / 2;
   }
 
+  /** Even-odd point-in-polygon test against a closed polyline. */
+  function pointInPolygon(q, poly) {
+    var inside = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var a = poly[i], b = poly[j];
+      if ((a.y > q.y) !== (b.y > q.y) &&
+          q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+
+  /**
+   * Nesting depth of each closed contour: how many other closed contours
+   * contain it (tested with a point on its outline). Open contours get -1.
+   */
+  function contourDepths(glyph, tolerance) {
+    var cs = glyph.contours;
+    var polys = cs.map(function (c) {
+      return c.closed === false ? null : flattenContour(c, tolerance || 0.5);
+    });
+    return cs.map(function (c, i) {
+      if (!polys[i] || polys[i].length < 3) return -1;
+      // Midpoint of the first polyline edge: on the outline, away from corners.
+      var q = lerp(polys[i][0], polys[i][1], 0.5);
+      var depth = 0;
+      polys.forEach(function (other, j) {
+        if (j !== i && other && other.length >= 3 && pointInPolygon(q, other)) depth++;
+      });
+      return depth;
+    });
+  }
+
   /**
    * Parameter t at which the arc length from the segment start equals s,
    * found by bisection on the flattened length.
@@ -308,6 +340,7 @@
     segmentLength: segmentLength, segmentBBox: segmentBBox,
     flattenContour: flattenContour, contourLength: contourLength,
     contourBBox: contourBBox, glyphBBox: glyphBBox, signedArea: signedArea,
+    pointInPolygon: pointInPolygon, contourDepths: contourDepths,
     tAtLength: tAtLength, nearestOnSegment: nearestOnSegment,
     glyphToPathData: glyphToPathData
   };

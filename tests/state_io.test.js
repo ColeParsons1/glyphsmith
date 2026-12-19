@@ -239,5 +239,26 @@ test('toggleSegment turns lines into curves and back', function () {
   assert.deepStrictEqual(st.doc, S.defaultDocument());
 });
 
+test('reverseContours flips winding and keeps the start point', function () {
+  var st = new S.Store();
+  var area = G.signedArea(st.doc.glyph.contours[1]);
+  assert.strictEqual(st.reverseContours([1]), 1);
+  var c = st.doc.glyph.contours[1];
+  assert.deepStrictEqual(c.points[0], { x: 400, y: 390, type: 'on' });
+  assert.ok(Math.abs(G.signedArea(c) + area) < 1e-6, 'area negated');
+  st.reverseContours([1]);
+  assert.deepStrictEqual(st.doc, S.defaultDocument(), 'reversing twice is identity');
+});
+
+test('correctDirections orients outers clockwise and counters counter-clockwise', function () {
+  var st = new S.Store();
+  assert.strictEqual(st.correctDirections(), 0, 'default "a" is already correct');
+  st.reverseContours();                                  // break both
+  assert.ok(st.canUndo());
+  assert.strictEqual(st.correctDirections(), 2);
+  assert.deepStrictEqual(st.doc, S.defaultDocument());
+  assert.deepStrictEqual(G.contourDepths(st.doc.glyph), [0, 1]);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);

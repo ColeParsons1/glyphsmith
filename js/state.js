@@ -334,7 +334,60 @@
     this.emit('convert');
   };
 
+  /**
+   * Reverse a contour's direction. Closed contours keep their first
+   * on-curve point first; open contours simply run end to start.
+   */
+  function reversedPoints(contour) {
+    var pts = contour.points.slice();
+    if (contour.closed === false) return pts.reverse();
+    var start = 0;
+    while (start < pts.length && pts[start].type !== 'on') start++;
+    if (start === pts.length) return pts.reverse();
+    pts = pts.slice(start).concat(pts.slice(0, start));
+    return [pts[0]].concat(pts.slice(1).reverse());
+  }
+
+  /** Reverse the given contour indices (all when omitted). Returns how many changed. */
+  Store.prototype.reverseContours = function (indices) {
+    var cs = this.doc.glyph.contours;
+    if (!indices) indices = cs.map(function (_, i) { return i; });
+    indices = indices.filter(function (i) { return cs[i] && cs[i].points.length > 1; });
+    if (!indices.length) return 0;
+    this.checkpoint();
+    indices.forEach(function (i) { cs[i].points = reversedPoints(cs[i]); });
+    this.selection = [];
+    this.emit('reverse');
+    return indices.length;
+  };
+
+  /** Contours touched by the selection (sorted, unique). */
+  Store.prototype.selectedContours = function () {
+    var seen = {};
+    this.selection.forEach(function (s) { seen[s.c] = true; });
+    return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
+  };
+
+  /**
+   * Make outer contours run clockwise and counters counter-clockwise (by
+   * nesting depth), the orientation the non-zero fill and TrueType expect.
+   * Returns the number of contours reversed (0 means nothing changed).
+   */
+  Store.prototype.correctDirections = function () {
+    var g = this.doc.glyph;
+    var depths = G.contourDepths(g);
+    var wrong = [];
+    g.contours.forEach(function (c, i) {
+      if (depths[i] < 0) return;
+      var area = G.signedArea(c);
+      var wantClockwise = depths[i] % 2 === 0;
+      if (area !== 0 && (area < 0) !== wantClockwise) wrong.push(i);
+    });
+    return this.reverseContours(wrong);
+  };
+
   var GlyphState = {
+    reversedPoints: reversedPoints,
     parseNumberField: parseNumberField,
     chars: chars,
     firstChar: firstChar,

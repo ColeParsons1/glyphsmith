@@ -30,6 +30,16 @@
   $('btn-undo').onclick = function () { store.undo(); };
   $('btn-redo').onclick = function () { store.redo(); };
   $('btn-delete').onclick = function () { if (store.deleteSelection()) editor.drawing = null; };
+  $('btn-reverse').onclick = function () {
+    var sel = store.selectedContours();
+    var n = store.reverseContours(sel.length ? sel : null);
+    flash(n ? 'Reversed ' + n + ' contour' + (n === 1 ? '' : 's') : 'Nothing to reverse');
+  };
+  $('btn-directions').onclick = function () {
+    var n = store.correctDirections();
+    flash(n ? 'Reversed ' + n + ' contour' + (n === 1 ? '' : 's') + ' to fix winding'
+            : 'Contour directions are already correct');
+  };
   $('btn-fit').onclick = function () { editor.fit(); };
   $('btn-fill').onclick = function () {
     editor.showFill = !editor.showFill;

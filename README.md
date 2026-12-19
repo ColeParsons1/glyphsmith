@@ -65,6 +65,10 @@ Node; in-browser frame-rate profiling is not instrumented yet.
   - Double-click a segment to switch it between a straight line and a curve
   - Delete/Backspace removes points along with their handles; a contour left
     with fewer than two on-curve points is removed
+  - **Reverse** flips the direction of the selected contours (all of them
+    when nothing is selected); **Fix directions** finds each contour's
+    nesting depth and makes outer contours clockwise and counters
+    counter-clockwise, the orientation non-zero filling and TrueType expect
   - Arrow keys nudge by 1 unit (Shift: 10)
   - Undo/redo (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z or Ctrl+Y) of up to 200 steps
   - Pan (H tool, Space-drag, or middle/right-drag) and zoom around the cursor
