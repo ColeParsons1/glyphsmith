@@ -261,6 +261,12 @@
       out.push(p);
     });
     if (run.length > 2) run = [run[0], run[run.length - 1]];
+    if (!closed) {
+      // Open contours have no segment before the first or after the last
+      // on-curve point, so handles there would dangle: drop them.
+      while (out.length && out[0].type === 'off') out.shift();
+      return out;
+    }
     return out.concat(run);
   }
 

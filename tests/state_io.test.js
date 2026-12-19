@@ -428,5 +428,22 @@ test('pen drags pull symmetric handles and curve the next segment', function () 
   assert.deepStrictEqual(segs.map(function (s) { return s.type; }), ['cubic', 'cubic', 'cubic']);
 });
 
+test('deleting the end of an open contour leaves no dangling handles', function () {
+  var on = function (x) { return { x: x, y: 0, type: 'on' }; };
+  var off = function (x) { return { x: x, y: 50, type: 'off' }; };
+  var doc = S.defaultDocument();
+  doc.glyph.contours = [{ closed: false, points: [on(0), off(10), off(20), on(30), off(40), off(50), on(60)] }];
+  var st = new S.Store(doc);
+  st.selection = [{ c: 0, p: 6 }];
+  st.deleteSelection();
+  assert.deepStrictEqual(st.doc.glyph.contours[0].points.map(function (p) { return p.type; }),
+    ['on', 'off', 'off', 'on']);
+  st.undo();
+  st.selection = [{ c: 0, p: 0 }];
+  st.deleteSelection();
+  assert.strictEqual(st.doc.glyph.contours[0].points[0].type, 'on');
+  assert.strictEqual(st.doc.glyph.contours[0].points.length, 4);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
