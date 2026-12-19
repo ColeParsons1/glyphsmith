@@ -66,8 +66,9 @@ Node; in-browser frame-rate profiling is not instrumented yet.
   - **Smooth** (S) marks the selected on-curve points as smooth (drawn as
     round dots) and swings their handles onto one line, keeping each
     handle's length; pressing it again makes them corners. Next to a
-    straight segment the handle lines up with the line. Saved as
-    `"smooth": true` on the point
+    straight segment the handle lines up with the line. Dragging or nudging
+    one handle of a smooth point swings the opposite handle so the join
+    stays smooth. Saved as `"smooth": true` on the point
   - Delete/Backspace removes points along with their handles; a contour left
     with fewer than two on-curve points is removed
   - **Reverse** flips the direction of the selected contours (all of them

@@ -296,6 +296,7 @@
         p.x = self.snapValue(o.x + dx);
         p.y = self.snapValue(o.y + dy);
       });
+      store.enforceSmooth(d.orig.map(function (o) { return o.ref; }));
       d.moved = true;
       store.emit('drag');
     }

@@ -188,11 +188,13 @@
   /** Move the drag set by (dx, dy) font units (no checkpoint; caller handles it). */
   Store.prototype.moveSelection = function (dx, dy) {
     var self = this;
-    this.dragSet().forEach(function (r) {
+    var set = this.dragSet();
+    set.forEach(function (r) {
       var p = self.point(r);
       p.x = Math.round((p.x + dx) * 100) / 100;
       p.y = Math.round((p.y + dy) * 100) / 100;
     });
+    this.enforceSmooth(set);
   };
 
   /**
@@ -450,6 +452,33 @@
     });
     this.emit('smooth');
     return makeSmooth;
+  };
+
+  /**
+   * After the points in `moved` changed, keep smooth joins smooth: for each
+   * moved handle whose on-curve neighbour is smooth (and did not move
+   * itself), turn the handle on the other side of that point to face the
+   * opposite way, keeping its length. Call with the drag set.
+   */
+  Store.prototype.enforceSmooth = function (moved) {
+    var cs = this.doc.glyph.contours;
+    var movedKey = {};
+    moved.forEach(function (r) { movedKey[r.c + ':' + r.p] = true; });
+    moved.forEach(function (r) {
+      var c = cs[r.c];
+      if (!c || c.points[r.p].type !== 'off') return;
+      [-1, 1].forEach(function (dir) {
+        var o = neighbour(c, r.p, dir);
+        if (o < 0) return;
+        var on = c.points[o];
+        if (on.type !== 'on' || !on.smooth || movedKey[r.c + ':' + o]) return;
+        var opp = neighbour(c, o, dir);
+        if (opp < 0 || opp === r.p || movedKey[r.c + ':' + opp] || c.points[opp].type !== 'off') return;
+        var h = c.points[r.p];
+        var u = unit(on.x - h.x, on.y - h.y);
+        if (u) setAlong(c.points[opp], on, u, 1);
+      });
+    });
   };
 
   var GlyphState = {

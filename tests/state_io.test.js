@@ -292,6 +292,24 @@ test('a smooth point next to a line lines its handle up with the line', function
   assert.ok(Math.abs(c.points[2].x - (100 + Math.hypot(50, 40))) < 0.01);
 });
 
+test('moving a handle of a smooth point swings the opposite handle', function () {
+  var st = new S.Store();
+  st.selection = [{ c: 1, p: 6 }];               // on(130,250), handles (130,350)/(130,150)
+  st.toggleSmooth();
+  st.selection = [{ c: 1, p: 5 }];               // the upper handle
+  st.moveSelection(40, 0);                       // now (170,350)
+  var pts = st.doc.glyph.contours[1].points;
+  // Opposite handle keeps length 100 and points away from (170,350).
+  var u = Math.hypot(40, 100);
+  assert.ok(Math.abs(pts[7].x - (130 - 40 * 100 / u)) < 0.01, 'x ' + pts[7].x);
+  assert.ok(Math.abs(pts[7].y - (250 - 100 * 100 / u)) < 0.01, 'y ' + pts[7].y);
+  // Corner points leave the other handle alone.
+  st = new S.Store();
+  st.selection = [{ c: 1, p: 5 }];
+  st.moveSelection(40, 0);
+  assert.deepStrictEqual(st.doc.glyph.contours[1].points[7], { x: 130, y: 150, type: 'off' });
+});
+
 test('validate rejects a non-boolean smooth flag', function () {
   var doc = S.defaultDocument();
   doc.glyph.contours[0].points[0].smooth = 'yes';
