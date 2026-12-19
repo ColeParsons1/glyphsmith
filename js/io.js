@@ -67,11 +67,16 @@
   function parse(text) {
     var doc;
     try { doc = JSON.parse(text); } catch (e) { throw new GlyphError('invalid JSON: ' + e.message); }
-    if (doc && typeof doc === 'object' && doc.glyph) {
+    if (doc && typeof doc === 'object' && doc.glyph && typeof doc.glyph === 'object') {
       if (doc.capHeight === undefined) doc.capHeight = 700;
-      doc.glyph.contours = (doc.glyph.contours || []).map(function (c) {
-        return { closed: c.closed !== false, points: c.points };
-      });
+      var cs = doc.glyph.contours === undefined ? [] : doc.glyph.contours;
+      if (Array.isArray(cs)) {
+        doc.glyph.contours = cs.map(function (c) {
+          // Leave malformed entries alone so validate() reports them by index.
+          if (!c || typeof c !== 'object') return c;
+          return { closed: c.closed !== false, points: c.points };
+        });
+      }
       if (doc.glyph.unicode === undefined) doc.glyph.unicode = doc.glyph.name;
     }
     validate(doc);

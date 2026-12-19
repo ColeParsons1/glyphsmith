@@ -30,6 +30,20 @@ test('parse rejects malformed documents with a clear message', function () {
   assert.throws(function () { IO.parse(JSON.stringify(doc)); }, /numeric x and y/);
 });
 
+test('parse reports malformed contours as GlyphError, not TypeError', function () {
+  var doc = S.defaultDocument();
+  doc.glyph.contours = [doc.glyph.contours[0], null];
+  assert.throws(function () { IO.parse(JSON.stringify(doc)); },
+    function (e) { return e instanceof IO.GlyphError && /contour 1 has no points array/.test(e.message); });
+  doc.glyph.contours = { 0: 'x' };
+  assert.throws(function () { IO.parse(JSON.stringify(doc)); },
+    function (e) { return e instanceof IO.GlyphError && /contours must be an array/.test(e.message); });
+  doc = S.defaultDocument();
+  doc.glyph = 'a';
+  assert.throws(function () { IO.parse(JSON.stringify(doc)); },
+    function (e) { return e instanceof IO.GlyphError; });
+});
+
 test('parse fills optional fields', function () {
   var doc = S.defaultDocument();
   delete doc.capHeight;
