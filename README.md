@@ -94,7 +94,11 @@ Node; in-browser frame-rate profiling is not instrumented yet.
   system serif so you can judge it in context. Options: stamp the glyph for
   every letter, a size slider, dark paper, and a 12/18/24/36 px waterfall.
 - **Files** (`js/io.js`): save/open `.glyphsmith` JSON (validated, with clear
-  error messages), export SVG, and autosave to `localStorage` so a reload
+  error messages), export SVG, **Import SVG** (replaces the outline with
+  the file's `<path d>` data, y flipped at the ascender; M/L/H/V/C/S/Q/T/Z
+  absolute and relative, quadratics keep their single handle, arcs are
+  refused with a message; importing `samples/a.svg` gives back the default
+  "a" exactly), and autosave to `localStorage` so a reload
   keeps your work. **Reset** brings back the default "a" (and you can undo
   the reset).
 - **Inspector**: edit the glyph's character and advance width, type exact

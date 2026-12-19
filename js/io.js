@@ -107,6 +107,92 @@
       '  <path fill="#111" fill-rule="nonzero" d="' + d + '"/>\n</svg>\n';
   }
 
+  /**
+   * Parse SVG path data into glyph contours. SVG y points down, so font
+   * y = ascender - svg y (the inverse of toSVG). Supports M L H V C S Q T Z
+   * in absolute and relative forms; arcs are rejected with a GlyphError.
+   * Quadratic commands keep their single handle.
+   */
+  function parseSVGPath(d, ascender) {
+    var tokens = String(d).match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) || [];
+    var i = 0, contours = [], cur = null, x = 0, y = 0, sx = 0, sy = 0;
+    var cmd = null, lastCtrl = null, lastCmd = '';
+    function num() {
+      if (i >= tokens.length || /[a-zA-Z]/.test(tokens[i])) {
+        throw new GlyphError('SVG path: missing number after ' + cmd);
+      }
+      return Number(tokens[i++]);
+    }
+    function push(px, py, type) { cur.points.push({ x: round2(px), y: round2(ascender - py), type: type }); }
+    function finish(closed) {
+      if (!cur) return;
+      var pts = cur.points;
+      if (closed && pts.length > 1) {
+        var a = pts[0], b = pts[pts.length - 1];
+        if (b.type === 'on' && a.x === b.x && a.y === b.y) pts.pop();
+      }
+      cur.closed = closed;
+      if (pts.length) contours.push(cur);
+      cur = null;
+    }
+    while (i < tokens.length) {
+      if (/[a-zA-Z]/.test(tokens[i])) cmd = tokens[i++];
+      else if (cmd === null) throw new GlyphError('SVG path must start with a command');
+      var rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
+      var ox = rel ? x : 0, oy = rel ? y : 0;
+      if (C === 'Z') {
+        finish(true);
+        x = sx; y = sy; lastCtrl = null; lastCmd = 'Z';
+        continue;
+      }
+      if (C === 'A') throw new GlyphError('SVG path: arcs (A) are not supported; convert them to curves first');
+      if (C === 'M') {
+        finish(false);
+        x = ox + num(); y = oy + num(); sx = x; sy = y;
+        cur = { closed: false, points: [] };
+        push(x, y, 'on');
+        cmd = rel ? 'l' : 'L';          // further pairs are implicit lines
+        lastCtrl = null; lastCmd = 'M';
+        continue;
+      }
+      if (!cur) { cur = { closed: false, points: [] }; push(x, y, 'on'); sx = x; sy = y; }
+      if (C === 'L') { x = ox + num(); y = oy + num(); push(x, y, 'on'); lastCtrl = null; }
+      else if (C === 'H') { x = ox + num(); push(x, y, 'on'); lastCtrl = null; }
+      else if (C === 'V') { y = oy + num(); push(x, y, 'on'); lastCtrl = null; }
+      else if (C === 'C' || C === 'S') {
+        var c1x, c1y;
+        if (C === 'C') { c1x = ox + num(); c1y = oy + num(); }
+        else if (lastCtrl && (lastCmd === 'C' || lastCmd === 'S')) { c1x = 2 * x - lastCtrl.x; c1y = 2 * y - lastCtrl.y; }
+        else { c1x = x; c1y = y; }
+        var c2x = ox + num(), c2y = oy + num();
+        x = ox + num(); y = oy + num();
+        push(c1x, c1y, 'off'); push(c2x, c2y, 'off'); push(x, y, 'on');
+        lastCtrl = { x: c2x, y: c2y };
+      } else if (C === 'Q' || C === 'T') {
+        var qx, qy;
+        if (C === 'Q') { qx = ox + num(); qy = oy + num(); }
+        else if (lastCtrl && (lastCmd === 'Q' || lastCmd === 'T')) { qx = 2 * x - lastCtrl.x; qy = 2 * y - lastCtrl.y; }
+        else { qx = x; qy = y; }
+        x = ox + num(); y = oy + num();
+        push(qx, qy, 'off'); push(x, y, 'on');
+        lastCtrl = { x: qx, y: qy };
+      } else throw new GlyphError('SVG path: unknown command ' + cmd);
+      lastCmd = C;
+    }
+    finish(false);
+    return contours;
+  }
+
+  /** All path d attributes in an SVG document, joined (no DOM needed). */
+  function svgPathData(svgText) {
+    var out = [], re = /<path\b[^>]*?\sd\s*=\s*("([^"]*)"|'([^']*)')/gi, m;
+    while ((m = re.exec(svgText))) out.push(m[2] !== undefined ? m[2] : m[3]);
+    if (!out.length) throw new GlyphError('no <path d="..."> found in the SVG');
+    return out.join(' ');
+  }
+
+  function round2(v) { return Math.round(v * 100) / 100; }
+
   function download(filename, text, mime) {
     var blob = new Blob([text], { type: mime || 'application/json' });
     var url = URL.createObjectURL(blob);
@@ -147,7 +233,7 @@
 
   var GlyphIO = {
     GlyphError: GlyphError, serialize: serialize, parse: parse, validate: validate,
-    toSVG: toSVG, download: download, readFile: readFile,
+    toSVG: toSVG, parseSVGPath: parseSVGPath, svgPathData: svgPathData, download: download, readFile: readFile,
     autosave: autosave, loadAutosave: loadAutosave, clearAutosave: clearAutosave
   };
 

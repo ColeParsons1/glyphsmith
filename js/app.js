@@ -76,6 +76,27 @@
             ' quads, max error ' + Math.round(font.report.maxBound * 100) / 100 + ' u)');
     } catch (e) { flash('TTF export failed: ' + e.message, true); }
   };
+  $('btn-import-svg').onclick = function () { $('svg-input').click(); };
+  /** Replace the glyph outline with SVG path data (undoable). */
+  function importSVG(text, name) {
+    try {
+      var contours = IO.parseSVGPath(IO.svgPathData(text), store.doc.ascender);
+      var doc = S.clone(store.doc);
+      doc.glyph.contours = contours;
+      IO.validate(doc);
+      store.replaceDocument(doc);
+      flash('Imported ' + contours.length + ' contour' + (contours.length === 1 ? '' : 's') + ' from ' + name);
+    } catch (err) { flash('Could not import ' + name + ': ' + err.message, true); }
+  }
+  window.glyphsmith.importSVG = importSVG;
+  $('svg-input').onchange = function (e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { importSVG(String(reader.result), f.name); };
+    reader.readAsText(f);
+    e.target.value = '';
+  };
   $('btn-load').onclick = function () { $('file-input').click(); };
   $('file-input').onchange = function (e) {
     var f = e.target.files[0];

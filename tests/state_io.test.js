@@ -316,5 +316,28 @@ test('validate rejects a non-boolean smooth flag', function () {
   assert.throws(function () { IO.validate(doc); }, /smooth must be true or false/);
 });
 
+test('parseSVGPath reads back an exported SVG exactly', function () {
+  var doc = S.defaultDocument();
+  var contours = IO.parseSVGPath(IO.svgPathData(IO.toSVG(doc)), doc.ascender);
+  assert.deepStrictEqual(contours, doc.glyph.contours);
+});
+
+test('parseSVGPath handles relative, shorthand and quadratic commands', function () {
+  // Square with relative lines and H/V, then an S-curve and a T-curve.
+  var c = IO.parseSVGPath('m10 10 h80 v80 H10 z M0 0 C0 10 10 20 20 20 S40 30 40 40 Q50 50 60 40 T80 40', 100);
+  assert.strictEqual(c.length, 2);
+  assert.deepStrictEqual(c[0], { closed: true, points: [
+    { x: 10, y: 90, type: 'on' }, { x: 90, y: 90, type: 'on' }, { x: 90, y: 10, type: 'on' },
+    { x: 10, y: 10, type: 'on' }] });
+  var p = c[1].points;
+  assert.strictEqual(c[1].closed, false);
+  assert.deepStrictEqual(p[4], { x: 30, y: 80, type: 'off' }, 'S reflects the previous handle');
+  assert.deepStrictEqual(p.slice(-2), [{ x: 70, y: 70, type: 'off' }, { x: 80, y: 60, type: 'on' }],
+    'T reflects the previous quadratic handle');
+  assert.throws(function () { IO.parseSVGPath('M0 0 A5 5 0 0 1 10 10', 0); }, /arcs/);
+  assert.throws(function () { IO.parseSVGPath('M0 0 L5', 0); }, /missing number/);
+  assert.throws(function () { IO.svgPathData('<svg></svg>'); }, /no <path/);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
