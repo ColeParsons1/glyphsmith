@@ -181,7 +181,11 @@ the counter.) Between two on-curve points there can be zero off-curve points
 (a line), one (a quadratic, drawn as the equivalent cubic) or two (a cubic).
 Outer contours run clockwise and counters counter-clockwise, and the glyph is
 filled with the non-zero rule. `samples/a.svg` is the SVG export of the same
-glyph.
+glyph, and `samples/a.ttf` is its TrueType export, regenerated with:
+
+```
+node -e "require('fs').writeFileSync('samples/a.ttf', require('./js/font.js').buildTrueType(require('./js/state.js').defaultDocument()).bytes)"
+```
 
 ## Tests
 

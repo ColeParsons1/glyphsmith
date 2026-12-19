@@ -68,6 +68,14 @@
     IO.download((store.doc.glyph.name || 'glyph') + '.svg', IO.toSVG(store.doc), 'image/svg+xml');
     flash('Exported SVG');
   };
+  $('btn-ttf').onclick = function () {
+    try {
+      var font = window.GlyphFont.buildTrueType(store.doc);
+      IO.download((store.doc.glyph.name || 'glyph') + '.ttf', font.bytes, 'font/ttf');
+      flash('Exported TTF (' + font.bytes.length + ' bytes, ' + font.report.quads +
+            ' quads, max error ' + Math.round(font.report.maxBound * 100) / 100 + ' u)');
+    } catch (e) { flash('TTF export failed: ' + e.message, true); }
+  };
   $('btn-load').onclick = function () { $('file-input').click(); };
   $('file-input').onchange = function (e) {
     var f = e.target.files[0];

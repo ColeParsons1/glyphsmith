@@ -196,5 +196,11 @@ test('font bytes are deterministic and coordinates beyond 255 use words', functi
     { x: 0, y: 0, on: true }, { x: 900, y: -200, on: true }, { x: 300, y: 700, on: true }]]);
 });
 
+test('samples/a.ttf matches a fresh build of the default document', function () {
+  var path = require('path'), fs = require('fs');
+  var sample = fs.readFileSync(path.join(__dirname, '..', 'samples', 'a.ttf'));
+  assert.deepStrictEqual(Array.from(sample), Array.from(F.buildTrueType(S.defaultDocument()).bytes));
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
