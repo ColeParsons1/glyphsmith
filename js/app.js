@@ -79,8 +79,8 @@
   function bindNumber(id, get, set) {
     var el = $(id);
     el.addEventListener('change', function () {
-      var v = Number(el.value);
-      if (!isFinite(v)) { el.value = get(); return; }
+      var v = S.parseNumberField(el.value);
+      if (v === null) { el.value = get(); return; }
       store.checkpoint();
       set(v);
       store.emit('inspector');

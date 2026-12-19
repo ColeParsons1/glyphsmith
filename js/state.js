@@ -247,7 +247,20 @@
     Array.prototype.splice.apply(pts, args);
   };
 
+  /**
+   * Parse a numeric inspector field. Returns null for blank or non-numeric
+   * text so the caller can restore the old value instead of writing 0
+   * (Number('') is 0, which used to zero the advance width).
+   */
+  function parseNumberField(text) {
+    var t = String(text == null ? '' : text).trim();
+    if (!t) return null;
+    var v = Number(t);
+    return isFinite(v) ? v : null;
+  }
+
   var GlyphState = {
+    parseNumberField: parseNumberField,
     Store: Store,
     defaultDocument: defaultDocument,
     defaultGlyph: defaultGlyph,

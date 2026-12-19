@@ -148,5 +148,15 @@ test('normalizeOffRuns keeps at most two handles between on-curve points', funct
   assert.deepStrictEqual(out.map(function (p) { return p.x; }), [0, 1, 3, 4]);
 });
 
+test('parseNumberField treats blank input as no value, not zero', function () {
+  assert.strictEqual(S.parseNumberField(''), null);
+  assert.strictEqual(S.parseNumberField('   '), null);
+  assert.strictEqual(S.parseNumberField('abc'), null);
+  assert.strictEqual(S.parseNumberField('Infinity'), null);
+  assert.strictEqual(S.parseNumberField(' 42 '), 42);
+  assert.strictEqual(S.parseNumberField('-12.5'), -12.5);
+  assert.strictEqual(S.parseNumberField('0'), 0);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
