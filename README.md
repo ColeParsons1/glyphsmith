@@ -99,7 +99,14 @@ Node; in-browser frame-rate profiling is not instrumented yet.
   the reset).
 - **Inspector**: edit the glyph's character and advance width, type exact
   x/y values for the selected point, and read the contour/point counts,
-  bounding box, total outline length, cursor position and zoom.
+  bounding box, total outline length, cursor position and zoom. The
+  **TrueType** line shows how many quadratic segments the outline needs at a
+  1-unit tolerance and the worst proven curve error (the default "a": 15
+  quads, at most 0.68 units).
+- **TrueType conversion** (`js/font.js`): cubic segments become quadratics
+  via `cubicToQuadratics`, single-handle segments stay quadratic, coordinates
+  are rounded to integers, implied on-curve points (exact midpoints of two
+  handles) are dropped and open contours are closed.
 
 ## Requirements
 
@@ -217,6 +224,17 @@ state.js + io.js
 10 passed, 0 failed
 ```
 
+```
+$ node tests/font.test.js
+font.js
+  ok   default "a" converts to integer quadratic contours within budget
+  ok   implied on-curve points are dropped and restored
+  ok   open contours are closed and lines stay on-curve only
+  ok   tighter tolerance gives more quadratics
+
+4 passed, 0 failed
+```
+
 Each script exits non-zero if any test fails.
 
 ## Library usage (Node or browser)
@@ -242,6 +260,7 @@ css/style.css       dark UI theme
 js/geometry.js      Bézier + contour math (Node-importable)
 js/state.js         document model, default "a", selection, undo/redo (Node-importable)
 js/io.js            .glyphsmith JSON, validation, SVG export, autosave (Node-importable)
+js/font.js          TrueType quadratic contours (Node-importable)
 js/editor.js        canvas rendering and interaction
 js/preview.js       sample-word and waterfall preview
 js/app.js           wires toolbar, inspector and panels together

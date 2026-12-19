@@ -133,6 +133,8 @@
       $('info-bbox').textContent = isFinite(box.minX)
         ? fmt(box.minX) + ', ' + fmt(box.minY) + ' \u2192 ' + fmt(box.maxX) + ', ' + fmt(box.maxY) : '\u2014';
       $('info-length').textContent = fmt(len) + ' u';
+      var tt = window.GlyphFont.glyphToTrueType(g, 1);
+      $('info-truetype').textContent = tt.quads + ' quads, \u2264 ' + Math.round(tt.maxBound * 1000) / 1000 + ' u';
       $('glyph-advance').value = g.advanceWidth;
       $('glyph-char').value = g.unicode || g.name;
       var sel = store.selection[0];
